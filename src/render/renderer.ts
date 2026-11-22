@@ -21,6 +21,7 @@ export class Renderer {
   private anchored = new Uint8Array(0); private fillQueue = new Int32Array(0);
   frame: FrameMsg | null = null;
   colonies: any[] = [];
+  settlements: {x:number;y:number;name:string}[] = [];
   species: any[] = [];
   notes:{x:number;y:number;text:string}[]=[];
   route: number[] = [];
@@ -278,6 +279,9 @@ export class Renderer {
       c.fillStyle = '#4a3a29'; c.fillRect(l, y - 13, w + 12, 2); c.fillStyle = ink; c.fillText(text, l + 6, y);
     };
     if(this.labels)for(const note of this.notes)tag(note.text,Math.round(this.ox+note.x*this.zoom),Math.round(this.oy+note.y*this.zoom),'#ffd34d');
+    if (this.labels && this.zoom >= 4) for (const home of this.settlements) {
+      tag(home.name, Math.round(this.ox + home.x*this.zoom), Math.round(this.oy + home.y*this.zoom)-12, '#c9dea0');
+    }
     if (this.labels) for (const col of this.colonies) {
       if (!col.alive) continue;
       const x = Math.round(this.ox + col.entrance.x * this.zoom), y = Math.round(this.oy + col.entrance.y * this.zoom);

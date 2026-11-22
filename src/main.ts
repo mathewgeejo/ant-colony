@@ -62,7 +62,7 @@ $('#app').innerHTML = `
     <canvas id="world" tabindex="0" aria-label="Editable ant ecosystem. Drag to paint; right-drag, middle-drag, Alt-drag or the hand tool pans. Scroll or pinch to zoom. Arrow keys pan, plus and minus zoom."></canvas>
     <div class="world-heading"><span class="live-dot"></span><strong id="world-title">First colony</strong><span id="mode-badge">Naturalistic</span></div>
     <div id="sheets"></div>
-    <div class="hud-right"><button id="pantry-run" title="Play as a worker and deliver three food loads">Pantry run</button>
+    <div class="hud-right"><button id="pantry-run" disabled title="Play as a worker and deliver three food loads">Play as an ant</button>
       <button id="kingdoms-btn" title="Kingdoms &amp; alliances" aria-label="Open kingdoms and alliances">${icon('map')}<span>Kingdoms</span></button>
       <button id="sidebar-toggle" title="Open colony observatory" aria-label="Toggle colony panel">${icon('ant')}<span id="colony-peek">Colony</span></button>
       <div class="world-weather">${icon('sun')}<span id="weather">21°C · mild</span></div>
@@ -104,7 +104,7 @@ $('#app').innerHTML = `
   <div id="palette" class="palette"></div>
 </section>
 <footer><div><span class="seed-label">Seed <b id="seed-label">42</b></span><span id="status">Connecting to the ecosystem…</span></div><button id="scenario-help">${icon('book')}<span>Experiment guide</span></button><span id="fps">— fps</span></footer>
-<dialog id="ant-eye" aria-labelledby="eye-title"><header><h2 id="eye-title">Pantry run</h2><button id="eye-exit">Return to world</button></header><canvas id="eye-scene" width="384" height="180" aria-label="First-person view from your ant"></canvas><p id="eye-status"></p><p id="eye-hint"></p><div class="eye-controls"><button data-eye="left">Turn left</button><button data-eye="go">Step forward</button><button data-eye="right">Turn right</button><button data-eye="use">Forage / unload</button></div><small>W/S to walk ? A/D to turn ? Space to forage ? Esc to leave</small></dialog><dialog id="modal"><div class="modal-head"><h2 id="modal-title"></h2><button id="modal-close" class="icon-btn" aria-label="Close dialog">${icon('close')}</button></div><div id="modal-body"></div></dialog><div id="toast" role="status" aria-live="polite"></div><input id="file-input" type="file" accept=".antsave,.json" hidden><input id="species-file" type="file" accept=".json" hidden>`;
+<dialog id="ant-eye" aria-labelledby="eye-title"><header><h2 id="eye-title">Pantry run</h2><button id="eye-exit">Return to world</button></header><canvas id="eye-scene" width="384" height="180" aria-label="First-person view from your ant"></canvas><p id="eye-status"></p><p id="eye-hint"></p><div class="eye-controls"><button data-eye="left">Turn left</button><button data-eye="go">Step forward</button><button data-eye="right">Turn right</button><button data-eye="use">Forage / unload</button></div><small>W/S to walk &middot; A/D to turn &middot; Space to forage &middot; Esc to leave</small></dialog><dialog id="modal"><div class="modal-head"><h2 id="modal-title"></h2><button id="modal-close" class="icon-btn" aria-label="Close dialog">${icon('close')}</button></div><div id="modal-body"></div></dialog><div id="toast" role="status" aria-live="polite"></div><input id="file-input" type="file" accept=".antsave,.json" hidden><input id="species-file" type="file" accept=".json" hidden>`;
 
 // The world stays full-width; the observatory opens over it when needed.
 document.body.classList.add('panel-hidden');
@@ -221,7 +221,15 @@ function colonySheet(c: any): string {
   let body = '';
   if (t === 'overview') {
     const brood = c.brood.reduce((x: number, y: number) => x + y, 0);
+    const delivered = c.stats.foodIn.reduce((sum: number, n: number) => sum+n, 0);
+    const goals = [
+      {label:'Bring home 25 food loads', count:delivered, target:25},
+      {label:'Raise ten new workers', count:c.stats.workersEclosed, target:10},
+      {label:'Found a daughter colony', count:c.stats.daughterColonies, target:1},
+    ];
+    const goal = goals.find(g => g.count < g.target);
     body = (k ? `<section class="nest-mandate" style="--mark:${rgb(c.marking)}"><small>Colony priority</small><strong>${esc(k.priority)}</strong><p>${esc(k.priorityText)}</p></section>` + kv('Ruler', k.ruler ? `Queen ${k.ruler}${k.reign > 1 ? ` (#${k.reign})` : ''}` : 'none') + kv('Culture', k.culture) + bar('Morale', k.morale / 100, '#8fd18a') : '')
+      + sec('Colony challenge') + (goal ? bar(goal.label, goal.count/goal.target, '#c5ce91', `${goal.count}/${goal.target}`) : '<p>Dynasty established. All three milestones reached.</p>')
       + kv('Species', c.species) + kv('Stage', c.stage) + kv('Age', `${c.ageDays.toFixed(1)} days · generation ${c.generation}`)
       + sec('Population') + popChart(c) + kv('Born / died today', `${c.today?.births ?? 0} / ${c.today?.deaths ?? 0}`) + kv('Crowding', `${c.density} ants per 100 nest cells`) + kv('Nest', `${c.nestVolume} cells dug · ${c.nestDepth} deep`) + kv('Workers', `${c.workers}${c.majors ? ` (${c.majors} soldiers)` : ''}`) + kv('Queens', c.queens) + kv('Winged', c.alates) + kv('Brood', `${brood} (${c.brood[0]} eggs · ${c.brood[1]} larvae · ${c.brood[2]} pupae)`)
       + sec('Stores') + kv('Sugar', Math.round(c.store.sugar)) + kv('Protein', Math.round(c.store.protein)) + kv('Seeds', Math.round(c.store.seed))
@@ -289,7 +297,7 @@ function listSheet(cols: any[]): string {
   if (t === 'world') {
     body = worldTab(cols, stats?.census ?? []);
   } else if (t === 'settlements') {
-    body = (stats?.settlements ?? []).map((h: any) => `<button class="sh-row" data-settlement="${h.id}"><span><strong>${esc(h.name)}</strong><small>${esc(WILDLIFE.find(p=>p.id===h.kind)?.name ?? 'Wildlife')} ? ${h.members} members</small></span><b>${h.reserve.toFixed(1)}<small>food reserve</small></b></button>`).join('') || '<p>Social animals found settlements when adults of the same species meet.</p>';
+    body = (stats?.settlements ?? []).map((h: any) => `<button class="sh-row" data-settlement="${h.id}"><span><strong>${esc(h.name)}</strong><small>${esc(WILDLIFE.find(p=>p.id===h.kind)?.name ?? 'Wildlife')} &middot; ${h.members} members</small></span><b>${h.reserve.toFixed(1)}<small>food reserve</small></b></button>`).join('') || '<p>Social animals found settlements when adults of the same species meet.</p>';
   } else if (t === 'kingdoms') {
     body = alive.length ? alive.map((c) => `<button class="realm-entry" style="--mark:${rgb(c.marking)}" data-open-colony="${c.id}"><i aria-hidden="true"></i><span><strong>${esc(c.society?.kingdom ?? c.name)}</strong><small>${esc(c.species)} &middot; ${c.society?.ruler ? `Queen ${esc(c.society.ruler)}` : 'No ruler'}</small><em>${esc(c.society?.priority ?? c.stage)}</em></span><b>${c.workers}<small>workers</small></b></button>`).join('') : '<p class="muted">No living kingdoms.</p>';
   } else {
@@ -604,7 +612,7 @@ function showEye(p: any) {
     return;
   }
   drawAntEye($<HTMLCanvasElement>('#eye-scene'), renderer, p.x, p.y, bearing * Math.PI / 4);
-  $('#eye-status').textContent = `${p.deliveries >= 3 ? 'Pantry run complete' : 'Bring home three food loads'} ? ${p.deliveries} delivered ? ${p.cargo ? MATERIALS[p.cargo].name : 'Empty mandibles'}`;
+  $('#eye-status').textContent = `${p.deliveries >= 3 ? 'Pantry run complete' : 'Bring home three food loads'} \u00b7 ${p.deliveries} delivered \u00b7 ${p.cargo ? MATERIALS[p.cargo].name : 'Empty mandibles'}`;
   let scent = '';
   if (!p.cargo) {
     let nearest = 13;
@@ -616,7 +624,7 @@ function showEye(p: any) {
     }
   }
   const dx = p.home.x - p.x, dy = p.home.y - p.y;
-  $('#eye-hint').textContent = `Facing ${bearings[bearing]} ? Nest entrance ${Math.abs(dx)} ${dx < 0 ? 'left' : 'right'}, ${Math.abs(dy)} ${dy < 0 ? 'up' : 'down'}. ${p.feedback}${scent}`;
+  $('#eye-hint').textContent = `Facing ${bearings[bearing]} \u00b7 Nest entrance ${Math.abs(dx)} ${dx < 0 ? 'left' : 'right'}, ${Math.abs(dy)} ${dy < 0 ? 'up' : 'down'}. ${p.feedback}${scent}`;
 }
 function updateStats(s: any) {
   // A sampled status sent before the latest toggle must not reverse the next click.
@@ -631,7 +639,7 @@ function updateStats(s: any) {
   $('#day').textContent=`Day ${s.day}`; $('#season').textContent=`${s.season} · ${s.clock}`;
   $('#weather').textContent=`${s.airT.toFixed(0)}°C · ${s.raining?'raining':s.daytime?'daylight':'night'}`;
   $('#status').textContent=`${s.ants.toLocaleString()} ants · ${s.colonies.filter((c:any)=>c.alive).length} colonies · ${s.running?(s.achievedSpeed.toFixed(1)+'× achieved'):'paused'}`;
-  $('#journal-count').textContent=String(s.journal.length); renderer.colonies=s.colonies; renderer.route=s.route;
+  $('#journal-count').textContent=String(s.journal.length); renderer.colonies=s.colonies; renderer.settlements=s.settlements??[]; renderer.route=s.route;
   const select=$<HTMLSelectElement>('#colony-select');
   const options=s.colonies.map((c:any)=>`<option value="${c.id}">${esc(c.name)} · G${c.generation}</option>`).join('');
   if(select.innerHTML!==options){select.innerHTML=options; if(s.colonies.some((c:any)=>c.id===selectedColony))select.value=String(selectedColony);}

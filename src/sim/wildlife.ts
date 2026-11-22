@@ -7,10 +7,24 @@ import { wildlifeById,type WildlifeDef } from './wildlife-defs.ts';
 export interface WildlifeState{
  id:number;kind:number;x:number;y:number;px:number;py:number;hp:number;hunger:number;age:number;dir:number;kills:number;leaving:boolean;
  energy:number;stage:number;stageAge:number;sex:number;cooldown:number;parentId:number;mateId:number;generation:number;
+ learned:number[]; lastChoice:number; lastFitness:number;
  foodX:number;foodY:number;foodUntil:number;community:number;
  pollen:number;pollenX:number;infection:number;immunity:number;action:string;eaten:boolean;
 }
-export interface Settlement { id:number; kind:number; name:string; x:number; y:number; reserve:number; founded:number }
+// A move that led to food or injury changes this individual's preference for that
+// direction. Local needs and habitat checks still determine which moves are possible.
+export function directionChoice(dx:number,dy:number) {
+  return Math.abs(dx)>=Math.abs(dy) ? (dx<0?0:1) : (dy<0?2:3);
+}
+export function learnFromMove(c:WildlifeState) {
+  const fitness=c.energy+2*c.hp+.2*c.kills;
+  if(c.lastChoice>=0){
+    const reward=Math.max(-1,Math.min(1,(fitness-c.lastFitness)*5));
+    c.learned[c.lastChoice]=.9*c.learned[c.lastChoice]+.1*reward;
+  }
+  c.lastFitness=fitness;c.lastChoice=-1;
+}
+export interface Settlement { id:number; kind:number; name:string; x:number; y:number; reserve:number; founded:number; foodX?:number; foodY?:number; reportUntil?:number }
 const settlementNames: Record<string,string> = {bee:'Hive',termite:'Mound',human:'Village',rat:'Warren',bird:'Roost'};
 export function habitatAllows(sim:Sim,p:WildlifeDef,x:number,y:number,stage=2){
  const w=sim.w;if(!w.inb(x,y))return false;const m=w.get(x,y);
@@ -21,7 +35,7 @@ export function habitatAllows(sim:Sim,p:WildlifeDef,x:number,y:number,stage=2){
  return canStand(sim,x,y,false);
 }
 export function newWildlife(id:number,kind:number,x:number,y:number,sex:number):WildlifeState{
- return{foodX:-1,foodY:-1,foodUntil:0,community:0,id,kind,x,y,px:x,py:y,hp:1,hunger:0,age:0,dir:1,kills:0,leaving:false,energy:.8,stage:2,stageAge:0,sex,cooldown:0,parentId:0,mateId:0,generation:0,pollen:0,pollenX:-1,infection:0,immunity:0,action:'Exploring local habitat',eaten:false};
+ return{learned:[0,0,0,0],lastChoice:-1,lastFitness:1.8,foodX:-1,foodY:-1,foodUntil:0,community:0,id,kind,x,y,px:x,py:y,hp:1,hunger:0,age:0,dir:1,kills:0,leaving:false,energy:.8,stage:2,stageAge:0,sex,cooldown:0,parentId:0,mateId:0,generation:0,pollen:0,pollenX:-1,infection:0,immunity:0,action:'Exploring local habitat',eaten:false};
 }
 export function medicineExposure(sim:Sim,c:WildlifeState){
  c.immunity=Math.max(0,c.immunity-4);const w=sim.w;
@@ -95,7 +109,7 @@ export class WildlifeSystem{
    const x=c.x+dx,y=c.y+dy,leap=p.key==='flea'&&dy===-2;
    if(!habitatAllows(sim,p,x,y,c.stage)&&!(leap&&w.inb(x,y)&&IS_GAS[w.get(x,y)]))continue;
    if(Math.abs(dy)>1&&!IS_GAS[w.get(c.x,c.y+Math.sign(dy))])continue;
-   let s=sim.rng.next()*1.5+(dx===c.dir?.3:0);
+   let s=sim.rng.next()*1.5+(dx===c.dir?.3:0)+2*c.learned[directionChoice(dx,dy)];
    if(target)s-=Math.abs(target.x-x)+Math.abs(target.y-y);
    if(p.moisture)s+=p.moisture*(w.humAt(x,y)+w.moist[y*w.W+x]/160)*3;
    if(p.habitat==='air'&&c.stage!==2&&w.get(x,y+1)===M.AIR)s-=2;
@@ -105,7 +119,7 @@ export class WildlifeSystem{
   }
   if(choice){const k=choice.y*w.W+choice.x,old=c.y*w.W+c.x;if(IS_SOLID[w.mat[k]]){
    if(p.habitat!=='soil'||w.mat[old]!==M.AIR)return;w.swap(old,k);sim.navDirty=true;
-  }c.px=c.x;c.py=c.y;c.dir=Math.sign(choice.x-c.x)||c.dir;c.x=choice.x;c.y=choice.y;}
+  }c.lastChoice=directionChoice(choice.x-c.x,choice.y-c.y);c.px=c.x;c.py=c.y;c.dir=Math.sign(choice.x-c.x)||c.dir;c.x=choice.x;c.y=choice.y;}
  }
  step(sim:Sim,list:WildlifeState[],spawn:(kind:number,x:number,y:number)=>WildlifeState|undefined){
   if(sim.tick%4||!list.some(c=>c.kind>=2))return;this.index(sim,list);const w=sim.w,children:{kind:number;x:number;y:number;mother:WildlifeState;father:number;generation:number}[]=[];
@@ -157,6 +171,12 @@ export class WildlifeSystem{
    const home = c.community ? sim.critters.settlements.find(h=>h.id===c.community) : undefined;
    if (home) {
      const atHome = Math.abs(home.x-c.x)+Math.abs(home.y-c.y)<=2;
+     if (atHome && c.foodUntil > sim.tick && Math.abs(c.foodX-home.x)+Math.abs(c.foodY-home.y)>2) {
+       home.foodX=c.foodX; home.foodY=c.foodY; home.reportUntil=c.foodUntil;
+     } else if (!target && atHome && c.energy < .75 && (home.reportUntil ?? 0)>sim.tick && home.foodX!==undefined && home.foodY!==undefined) {
+       c.foodX=home.foodX; c.foodY=home.foodY; c.foodUntil=home.reportUntil!;
+       target={x:c.foodX,y:c.foodY};c.action='Following a settlement food report';
+     }
      if (atHome && c.energy < .5 && home.reserve >= .1) {
        home.reserve -= .1; c.energy += .1; c.action = 'Eating from shared stores';
      } else if (atHome && c.energy > .83 && home.reserve < 4) {
@@ -171,6 +191,7 @@ export class WildlifeSystem{
        target = {x:2*c.x-n.x,y:2*c.y-n.y}; c.action = 'Escaping a nearby predator';
      }
    });
+   learnFromMove(c);
    this.move(sim,c,p,target);
    if(c.stage===2&&c.energy>.7&&!c.cooldown&&list.length+children.length<384){let mate:WildlifeState|undefined;this.near(sim,list,c.x,c.y,2,n=>{if(n!==c&&n.kind===c.kind&&n.stage===2&&n.energy>.5&&!n.cooldown&&(n.sex!==c.sex||['worm','slug','snail'].includes(p.key))&&this.clear(sim,c.x,c.y,n.x,n.y))mate=n;});if(mate){c.energy-=.3;mate.energy-=.2;c.cooldown=mate.cooldown=1800;children.push({kind:c.kind,x:c.x,y:c.y,mother:c,father:mate.id,generation:Math.max(c.generation,mate.generation)+1});c.action='Reproducing after local mate contact';}}
    if(p.key==='firefly'&&c.stage===2&&!isDaytime(sim.tick)&&c.action==='Exploring local habitat')c.action='Flashing at night; searching locally';

@@ -6,7 +6,7 @@ import { P, NP } from './genetics.ts';
 import { M,IS_LIQUID } from './materials.ts';
 import { DAY_TICKS, isDaytime } from './physics.ts';
 import type { Sim } from './sim.ts';
-import { habitatAllows,newWildlife,WildlifeSystem,medicineExposure,type Settlement,type WildlifeState } from './wildlife.ts';
+import { directionChoice,learnFromMove,habitatAllows,newWildlife,WildlifeSystem,medicineExposure,type Settlement,type WildlifeState } from './wildlife.ts';
 import { wildlifeById,wildlifeByKey } from './wildlife-defs.ts';
 
 export const CRITTER = { SPRINGTAIL: 0, SPIDER: 1 } as const;
@@ -49,6 +49,7 @@ export class Critters {
       c.age++;
       const speed = c.kind === CRITTER.SPIDER ? 0.5 : 0.3;
       if (rng.next() > speed) continue;
+      learnFromMove(c);
       if (c.kind === CRITTER.SPRINGTAIL) {
         if (c.age > DAY_TICKS * 3) { this.list.splice(k, 1); continue; }
         let danger = false;
@@ -149,7 +150,10 @@ export class Critters {
       }
     }
     if (!opts.length) { c.dir = -c.dir; return; }
-    const [dx, dy] = opts[rng.chance(0.7) ? 0 : rng.int(opts.length)];
+    const [dx, dy] = opts.reduce((best,opt) =>
+      c.learned[directionChoice(...opt)] > c.learned[directionChoice(...best)] ? opt : best,
+      opts[rng.chance(0.7) ? 0 : rng.int(opts.length)]);
+    c.lastChoice=directionChoice(dx,dy);
     c.x += dx; c.y += dy;
   }
 
@@ -161,12 +165,12 @@ export class Critters {
         const nx = c.x + dx, ny = c.y + dy;
         if (nx < 0 || nx >= sim.w.W) { if ((tx < 0 && nx < 0) || (tx >= sim.w.W && nx >= sim.w.W)) { c.x = Math.max(0, Math.min(sim.w.W - 1, nx)); return; } continue; }
         if (!canStand(sim, nx, ny, false) || sim.w.mat[ny * sim.w.W + nx] === M.WATER) continue;
-        const d = (nx - tx) ** 2 + (ny - ty) ** 2 + sim.rng.next();
+        const d = (nx - tx) ** 2 + (ny - ty) ** 2 + sim.rng.next() - c.learned[directionChoice(dx,dy)];
         if (d < bd) { bd = d; best = [dx, dy]; }
       }
-    if (best) { c.x += best[0]; c.y += best[1]; c.dir = best[0] || c.dir; }
+    if (best) { c.lastChoice=directionChoice(...best); c.x += best[0]; c.y += best[1]; c.dir = best[0] || c.dir; }
   }
 
-  serialize() { return { list: this.list.map((c) => ({ ...c })), nextId: this.nextId, settlements: this.settlements.map(h=>({...h})), nextSettlement:this.nextSettlement }; }
-  restore(s: { list: Critter[]; nextId: number; settlements?: Settlement[]; nextSettlement?: number }) { this.list = s.list.map((c) => ({ ...newWildlife(c.id,c.kind,c.x,c.y,0),...c })); this.nextId = s.nextId; this.settlements=(s.settlements??[]).map(h=>({...h}));this.nextSettlement=s.nextSettlement??1; }
+  serialize() { return { list: this.list.map((c) => ({ ...c,learned:[...c.learned] })), nextId: this.nextId, settlements: this.settlements.map(h=>({...h})), nextSettlement:this.nextSettlement }; }
+  restore(s: { list: Critter[]; nextId: number; settlements?: Settlement[]; nextSettlement?: number }) { this.list = s.list.map((c) => ({ ...newWildlife(c.id,c.kind,c.x,c.y,0),...c,learned:c.learned?.slice()??[0,0,0,0] })); this.nextId = s.nextId; this.settlements=(s.settlements??[]).map(h=>({...h}));this.nextSettlement=s.nextSettlement??1; }
 }
