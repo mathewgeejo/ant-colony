@@ -345,7 +345,7 @@ export function createSim(opt: CreateOptions): Sim {
       queenAt(lasius, Math.round(W * 0.5));
       break;
     case 'living-world': {
-      const n = Math.max(1, Math.min(8, Math.round(opt.world?.colonies ?? 3)));
+      const n = Math.max(0, Math.min(8, Math.round(opt.world?.colonies ?? 3)));
       for (const site of colonySites(sim, plan!, n)) {
         const c = sim.establishedColony(sim.speciesById(site.species), site.x, surfaceY(sim, site.x) - 1, 30);
         if (c) { c.store.sugar += 40; c.store.protein += 40; c.store.seed += 20; }

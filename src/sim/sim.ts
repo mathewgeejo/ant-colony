@@ -19,7 +19,7 @@ import { CS, FLAG_NEST, FLAG_PLAYER, FLAG_PLUG, TS, World } from './world.ts';
 import { checkJournal, JOURNAL_DEFS } from './journal.ts';
 import { STRATEGY_EVERY, majorChance, underSiege, updateStrategy } from './warfare.ts';
 import { architectureStep, frontierCells } from './architecture.ts';
-import { society, onBorn, onDeath, societyDaily } from './society.ts';
+import { society, onBorn, onDeath, societyDaily, interveneInRelations } from './society.ts';
 import { NT, TRAITS, birthStory, applyTraitPheno, fertility, founderTraits, has, inheritTraits, learnRate, maskList } from './traits.ts';
 import type { BankEntry } from './brain.ts';
 import { brainDeath, initBrain } from './brain.ts';
@@ -54,7 +54,10 @@ export interface SimConfig {
 }
 
 export type Command =
-  | { t: 'playWorker'; id: number }
+  | { t: 'playWorker'; id: number; colonyId?: number }
+  | { t: 'meteor'; x: number; y: number; r: number }
+  | { t: 'habitat'; kind: 'meadow' | 'dune'; x: number; y: number; r: number }
+  | { t: 'diplomacy'; from: number; to: number; action: 'truce' | 'rivalry' }
   | { t: 'workerStep'; dx: number; dy: number }
   | {t:'color';x:number;y:number;r:number;tint:number}
   | { t:'fill';mat:number;x:number;y:number }
@@ -77,7 +80,7 @@ export type Command =
   | { t: 'setting'; key: keyof Settings; value: number | boolean }
   | { t: 'climate'; key: keyof Climate; value: number };
 
-export interface SimEvent { tick: number; kind: string; text: string; colony: number }
+export interface SimEvent { tick: number; kind: string; text: string; colony: number; site?: { x: number; y: number } }
 export interface JournalEntry { key: string; tick: number; title: string; text: string; kind: 'discovery' | 'unlock' }
 
 const INTERNAL = new Set(['picked', 'dropped', 'drunk', 'removed waste', 'scavenged', 'excavated', 'moved']);
@@ -162,8 +165,8 @@ export class Sim {
     return this.speciesById(c.speciesId);
   }
 
-  event(kind: string, text: string, c?: Colony | null) {
-    this.events.push({ tick: this.tick, kind, text, colony: c ? c.id : 0 });
+  event(kind: string, text: string, c?: Colony | null, site = c?.entrance) {
+    this.events.push({ tick: this.tick, kind, text, colony: c ? c.id : 0, ...(site && { site: { ...site } }) });
     if (this.events.length > 400) this.events.splice(0, this.events.length - 400);
   }
 
@@ -333,14 +336,51 @@ export class Sim {
         }
     };
     switch (cmd.t) {
+      case 'diplomacy': {
+        const living = this.aliveColonies();
+        const from = living.find(c => c.id === cmd.from), to = living.find(c => c.id === cmd.to);
+        if (from && to && from !== to) interveneInRelations(this, from, to, cmd.action);
+        break;
+      }
+      case 'habitat': {
+        const { x, y, kind } = cmd;
+        if (!w.inb(x, y)) break;
+        const span = 3 + Math.min(15, Math.max(0, cmd.r)) * 2;
+        const stamp = (cx: number, cy: number, mat: number) => {
+          this.apply({ t:'paint', x:cx, y:cy, r:0, mat, replace:true });
+        };
+        for (let dx = -span; dx <= span; dx++) {
+          const height = Math.floor((span - Math.abs(dx)) * (kind === 'dune' ? 0.55 : 0.18));
+          const top = y - height;
+          for (let cy = top; cy <= y + 1; cy++) stamp(x + dx, cy, kind === 'dune' ? M.SAND : M.TOPSOIL);
+          if (kind === 'meadow' && dx % 3 === 0 && w.inb(x+dx,top-1) && w.get(x+dx,top-1) === M.AIR) stamp(x+dx,top-1,M.PLANT);
+        }
+        this.navDirty = true;
+        this.event('landscape', kind === 'dune' ? 'A new dune rose.' : 'A meadow took root.', null, {x,y});
+        break;
+      }
+      case 'meteor': {
+        const { x, y } = cmd;
+        if (!w.inb(x, y)) break;
+        const r = Math.max(2, Math.min(15, cmd.r));
+        this.apply({ t: 'erase', x, y, r });
+        this.apply({ t: 'heat', x, y, r, amount: 95 });
+        for (let dx = -r; dx <= r; dx++) {
+          const cy = y + Math.floor(Math.sqrt(r * r - dx * dx));
+          if (w.inb(x + dx, cy) && w.get(x + dx, cy) === M.AIR) this.setCell(cy * w.W + x + dx, M.FIRE, 90, 'player');
+        }
+        this.navDirty = true;
+        this.event('impact', `A meteor struck at ${x}, ${y}.`, null, { x, y });
+        break;
+      }
       case 'playWorker': {
         if (cmd.id < 0) { this.player.id = 0; break; }
         const a = this.a;
-        const i = cmd.id ? a.findById(cmd.id) : a.alive.findIndex((v, n) => !!v && a.caste[n] === CASTE.WORKER && !a.carry[n] && a.carryBrood[n] < 0);
+        const i = cmd.id ? a.findById(cmd.id) : a.alive.findIndex((v, n) => !!v && a.caste[n] === CASTE.WORKER && !a.carry[n] && a.carryBrood[n] < 0 && (cmd.colonyId === undefined || this.colonies[a.colony[n]]?.id === cmd.colonyId));
         if (i >= 0 && a.caste[i] === CASTE.WORKER && a.carryBrood[i] < 0 && (!a.carry[i] || FOOD_OF[a.carry[i]])) {
           this.player.id = a.id[i]; this.player.feedback = 'Find food, then return two cells inside your nest.';
           a.task[i] = a.carry[i] ? TASK.RETURN : TASK.FORAGE; a.timer[i] = 0;
-        }
+        } else if (cmd.colonyId !== undefined) this.event('expedition', 'No free worker is available for a pantry run.', this.colonies.find(c => c?.id === cmd.colonyId));
         break;
       }
       case 'workerStep': playerStep(this, cmd.dx, cmd.dy); break;
@@ -1266,7 +1306,7 @@ export class Sim {
     const seen = new Set<number>();
     const queue: number[] = [];
     for (const s of start) if (!seen.has(s)) { seen.add(s); queue.push(s); }
-    let vol = 0, maxY = c.entrance.y, exit = false, flooded = 0;
+    let vol = 0, maxY = c.entrance.y, exit = false, flooded = 0, firstWet = -1;
     let bestExit = -1, bestExitD = 1e9;
     const out: number[] = [];
     const exits: number[] = [];
@@ -1274,7 +1314,7 @@ export class Sim {
       const k = queue[h];
       const x = k % w.W, y = (k / w.W) | 0;
       const m = w.mat[k];
-      if (IS_LIQUID[m]) flooded++;
+      if (IS_LIQUID[m]) { flooded++; if (firstWet < 0) firstWet = k; }
       vol++;
       if (out.length < 40000) out.push(k);
       if (y > maxY) maxY = y;
@@ -1306,10 +1346,16 @@ export class Sim {
     if (exit && bestExit >= 0 && (bestExitD > 2 || w.owner[c.entrance.y * w.W + c.entrance.x] !== own)) c.entrance = { x: bestExit % w.W, y: (bestExit / w.W) | 0 };
     if (!wasExit && exit && c.workers > 0) this.event('nest', `${c.name}: workers opened the nest to the surface.`, c);
     if (flooded > 4) {
-      if (!c.acc.flooded) c.stats.floodEvents++;
       c.acc.flooded += 1;
-      this.event('flood', `${c.name}: water is entering the nest (${flooded} flooded cells).`, c);
+      if (!c.floodSite) {
+        c.stats.floodEvents++;
+        c.floodSite = { x: firstWet % w.W, y: Math.floor(firstWet / w.W) };
+        this.event('flood', `${society(this, c).kingdom}: water entered the nest (${flooded} flooded cells).`, c, c.floodSite);
+      }
       this.journalUnlock('flooded-nest');
+    } else if (c.floodSite) {
+      this.event('recovery', `Floodwater receded in ${society(this, c).kingdom}.`, c, c.floodSite);
+      delete c.floodSite;
     }
     // navigation helper: distance (in cells) to the nearest exit through the colony's own excavations.
     // Represents workers' familiarity with their own nest; recomputed periodically and after terrain edits.

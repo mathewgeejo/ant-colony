@@ -16,6 +16,14 @@ export interface NewWorldOptions {
 
 export type OverlayKind = 'tunnels' | 'brood' | 'none' | 'moisture' | 'temperature' | 'humidity' | 'trail' | 'alarm' | 'nest' | 'food' | 'territory' | 'mortality' | 'toxin' | 'trait' | 'charge' | 'dose';
 
+export interface SavedView {
+  home: number;
+  x: number;
+  y: number;
+  zoom: number;
+  goals: [number, number][];
+}
+
 export type ToWorker =
   | { type: 'new'; opts: NewWorldOptions }
   | { type: 'cmd'; cmd: Command }
@@ -34,7 +42,8 @@ export type ToWorker =
   | { type: 'selectAntId'; id: number }
   | { type: 'clearSelection' }
   | { type: 'overlay'; kind: OverlayKind; colony: number; trait: number }
-  | { type: 'save'; slot: string; name: string }
+  | { type: 'save'; slot: string; name: string; view?: SavedView }
+  | { type: 'recentSave' }
   | { type: 'load'; slot: string }
   | { type: 'listSaves' }
   | { type: 'deleteSave'; slot: string }

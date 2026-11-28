@@ -16,7 +16,7 @@ try {
   await p.waitForSelector('#sheet-colony:not([hidden]) .sh-body');
   for (const tab of ['activity', 'territory', 'war', 'kingdom', 'overview']) { await p.click(`[data-sheet-tab="colony:${tab}"]`); await p.waitForSelector(`[data-sheet-tab="colony:${tab}"].active`); }
   await p.click('#kingdoms-btn');
-  await p.waitForSelector('#sheet-list:not([hidden]) .sh-row');
+  await p.waitForSelector('#sheet-list:not([hidden]) .realm-entry');
   await p.click('[data-sheet-tab="list:diplomacy"]'); await p.waitForSelector('[data-sheet-tab="list:diplomacy"].active');
   await p.screenshot({ path: 'artifacts/sheet-all.png' });
   await p.click('[data-sheet-close="ant"]');

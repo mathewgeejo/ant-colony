@@ -61,6 +61,30 @@ $('#app').innerHTML = `
   <div class="world-wrap">
     <canvas id="world" tabindex="0" aria-label="Editable ant ecosystem. Drag to paint; right-drag, middle-drag, Alt-drag or the hand tool pans. Scroll or pinch to zoom. Arrow keys pan, plus and minus zoom."></canvas>
     <div class="world-heading"><span class="live-dot"></span><strong id="world-title">First colony</strong><span id="mode-badge">Naturalistic</span></div>
+    <section id="realm" class="realm" aria-label="Your kingdom" hidden>
+      <div class="realm-top"><button id="realm-open" title="Open your kingdom's sheet"><i id="realm-flag"></i><span><strong id="realm-name"></strong><small id="realm-sub"></small></span></button><button id="realm-next" class="icon-btn" title="Watch over another kingdom" aria-label="Watch over another kingdom">${icon('redo')}</button></div>
+      <div id="realm-stats" class="realm-stats"></div>
+      <button id="realm-goal" class="realm-goal" title="Go to your nest"></button>
+      <div id="scenario-powers" hidden></div>
+    </section>
+    <div id="ticker" class="ticker" aria-live="polite"></div>
+    <div id="banner" class="banner" role="status" hidden><strong></strong><span></span></div>
+    <section id="hotbar" class="hotbar" aria-label="God powers">
+      <div class="power-tabs" role="group" aria-label="Power families">
+        ${['Land','Life','Nurture','Disasters'].map(name => `<button data-family="${name}" aria-pressed="${name === 'Nurture'}">${name}</button>`).join('')}
+        <button id="world-powers">${icon('map')} World</button>
+      </div>
+      <div class="power-tools" role="toolbar" aria-label="Active powers">
+        <button data-tool="inspect" title="Inspect a flag, ant, or cell">${icon('cursor')} Look</button>
+        ${[['Land',M.SOIL,'Soil'],['Land',M.STONE,'Rock'],['Land',M.WATER,'Water'],['Nurture',M.SUGAR,'Sugar'],['Nurture',M.PROTEIN,'Protein'],['Nurture',M.SEED,'Seeds'],['Disasters',M.FIRE,'Fire']].map(([f,m,n])=>`<button data-power-family="${f}" data-tool="paint" data-mat="${m}" title="${esc(MATERIALS[Number(m)].description)}"><i class="pip" style="background:rgb(${MATERIALS[Number(m)].color})"></i>${n}</button>`).join('')}
+        ${[['Land','meadow','Meadow','sun'],['Land','dune','Dune','layers'],['Land','dig','Dig','shovel'],['Life','queen','Queen','ant'],['Life','colony','Kingdom','map'],['Life','springtail','Springtail','ant'],['Nurture','rain','Rain','drop'],['Disasters','meteor','Meteor','sun'],['Disasters','spider','Spider','ant']].map(([f,t,n,i])=>`<button data-power-family="${f}" data-tool="${t}">${icon(i)}${n}</button>`).join('')}
+      </div>
+      <div class="power-options">
+        <label id="power-species-label" hidden>Species <select id="power-species"></select></label>
+        <label>Brush <input id="power-radius" type="range" min="0" max="15" value="3"><output id="power-width">7</output></label>
+        <button id="bench-open">${icon('layers')} All tools</button>
+      </div>
+    </section>
     <div id="sheets"></div>
     <div class="hud-right"><button id="pantry-run" disabled title="Play as a worker and deliver three food loads">Play as an ant</button>
       <button id="kingdoms-btn" title="Kingdoms &amp; alliances" aria-label="Open kingdoms and alliances">${icon('map')}<span>Kingdoms</span></button>
@@ -77,6 +101,7 @@ $('#app').innerHTML = `
       <button class="icon-btn" data-tool="cool" title="Cool" aria-label="Cool">${icon('drop')}</button>
     </div>
     <div class="view-tools" role="toolbar" aria-label="Camera">
+      <button id="world-overview" title="View the whole world">${icon('map')} Atlas</button>
       <button class="icon-btn" id="zoom-out" title="Zoom out (−)" aria-label="Zoom out">${icon('minus')}</button>
       <output id="zoom-level" aria-live="off">100%</output>
       <button class="icon-btn" id="zoom-in" title="Zoom in (+)" aria-label="Zoom in">${icon('plus')}</button>
@@ -97,8 +122,8 @@ $('#app').innerHTML = `
     <div class="group brush-group"><button id="brush-minus" class="sq" title="Smaller brush ([)" aria-label="Smaller brush">−</button><label class="sr-only" for="brush">Brush size</label><input id="brush" type="range" min="0" max="15" value="3"><output id="brush-value" title="Brush width in cells">7</output><button id="brush-plus" class="sq" title="Larger brush (])" aria-label="Larger brush">+</button></div>
     <div class="group seg" role="group" aria-label="Draw shape"><label class="sr-only" for="draw-shape">Draw shape</label><select id="draw-shape" class="sr-only"><option value="brush">Brush</option><option value="line">Line</option><option value="box">Rectangle</option><option value="fill">Fill</option></select><button data-shape="brush" class="selected">Brush</button><button data-shape="line">Line</button><button data-shape="box">Box</button><button data-shape="fill">Fill</button></div>
     <div class="group"><input id="replace" type="checkbox" checked hidden><button id="replace-toggle" class="selected" title="Overwrite occupied cells">Replace</button><button id="shift-toggle" aria-pressed="false" title="Latch Shift: stronger tools and connected lines">Shift</button><label class="paint-color" title="Paint and dye color"><span class="sr-only">Paint color</span><input id="paint-color" type="color" value="#c953a6" aria-label="Paint and dye color"></label></div>
-    <div class="group"><button id="undo" class="sq" disabled title="Undo (Ctrl+Z)" aria-label="Undo">${icon('undo')}</button><button id="redo" class="sq" disabled title="Redo (Ctrl+Y)" aria-label="Redo">${icon('redo')}</button><button id="clear-world" class="danger" title="Clear the world (undoable)">Reset</button></div>
-    <div class="group end"><button id="edit-cell" title="Edit the inspected cell">Edit</button><button id="element-info" title="About the selected material">Info</button><button id="set-tps" title="Target ticks per second">TPS</button><button id="content-packs">Mods</button><button id="capture-world" class="sq" title="Save a screenshot (C)" aria-label="Capture screenshot">${icon('camera')}</button><button id="toggle-gui" class="sq" title="Hide interface (F1)" aria-label="Hide interface">${icon('eye')}</button></div>
+    <div class="group"><button id="undo" class="sq" disabled title="Rewind world to before edit (Ctrl+Z)" aria-label="Rewind world to before edit">${icon('undo')}</button><button id="redo" class="sq" disabled title="Redo (Ctrl+Y)" aria-label="Redo">${icon('redo')}</button><button id="clear-world" class="danger" title="Clear the world (undoable)">Reset</button></div>
+    <div class="group end"><button id="edit-cell" title="Edit the inspected cell">Edit</button><button id="element-info" title="About the selected material">Info</button><button id="set-tps" title="Target ticks per second">TPS</button><button id="content-packs">Mods</button><button id="capture-world" class="sq" title="Save a screenshot (C)" aria-label="Capture screenshot">${icon('camera')}</button><button id="toggle-gui" class="sq" title="Hide interface (F1)" aria-label="Hide interface">${icon('eye')}</button><button id="bench-close" title="Put the sandbox tools away and keep a short row of powers">Hide tools</button></div>
   </div>
   <div class="bench-top"><div class="palette-tabs" role="group" aria-label="Tool category">${CATS.map(([k,t])=>`<button data-cat="${k}"${k==='terrain'?' class="selected"':''}>${t}</button>`).join('')}</div><label class="element-search"><span class="sr-only">Find a material or tool</span><input id="palette-search" type="search" placeholder="Find material…" autocomplete="off"><kbd>E</kbd></label><div class="overlay-control" title="World overlay (1–4)">${icon('layers')}<label class="sr-only" for="overlay">World overlay</label><select id="overlay">${OVERLAYS.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></div></div>
   <div id="palette" class="palette"></div>
@@ -127,6 +152,119 @@ let runRevision=0;
 const urlOpts = new URLSearchParams(location.search);
 let selectedColony = -1, scenario = SCENARIOS.some((s) => s.id === urlOpts.get('scenario')) ? urlOpts.get('scenario')! : 'living-world', seed = Number(urlOpts.get('seed') ?? 42) >>> 0, mode: Mode = 'naturalistic', modalKind = '', journalTab = 'discoveries';
 let lastInspect = '', genoOpen = false, colonyTraitsOpen = false, kingdomOpen = true;
+// ---------------------------------------------------------------- play mode
+// With the workbench put away the world fills the screen: a short row of powers, the kingdom you watch over, its
+// next goal and a ticker of what just happened. "All tools" brings the full sandbox back. Automated browser checks
+// drive the workbench, so they start with it open; ?bench=0 / ?bench=1 forces either.
+const storedBench = (() => { try { return localStorage.getItem('ant.bench'); } catch { return null; } })();
+let benchWanted = (urlOpts.get('bench') ?? storedBench ?? (navigator.webdriver ? '1' : '0')) === '1';
+let homeId = -1, introPending = false, eventCursor = '', bannerTimer = 0, realmHtml = '';
+let recentSave: { slot: string; name: string } | undefined;
+function setBench(open: boolean) { document.body.classList.toggle('play-mode', !open); if (stats) updateStats(stats); }
+function chooseBench(open: boolean) { benchWanted = open; try { localStorage.setItem('ant.bench', open ? '1' : '0'); } catch { /* private mode: the choice lasts for this visit */ } setBench(open); }
+setBench(benchWanted);
+$('#bench-open').onclick = () => chooseBench(true); $('#bench-close').onclick = () => chooseBench(false);
+const playMode = () => document.body.classList.contains('play-mode');
+const total = (v: number[]) => v.reduce((a, b) => a + b, 0);
+/** A colony's goals, in order. Each is measured from the colony's own running totals, so nothing is scripted. */
+const GOALS: { label: string; target: number; of: (c: any) => number }[] = [
+  { label: 'Rear a new worker from an egg', target: 1, of: c => c.stats.workersEclosed },
+  { label: 'Bring home 10 food loads', target: 10, of: c => total(c.stats.foodIn) },
+  { label: 'Raise 10 new workers', target: 10, of: c => c.stats.workersEclosed },
+  { label: 'Dig the nest 25 cells deep', target: 25, of: c => c.nestDepth },
+  { label: 'Bring home 60 food loads', target: 60, of: c => total(c.stats.foodIn) },
+  { label: 'Grow to 60 workers', target: 60, of: c => c.workers },
+  { label: 'Raise 50 new workers', target: 50, of: c => c.stats.workersEclosed },
+  { label: 'Found a daughter colony', target: 1, of: c => c.stats.daughterColonies },
+  { label: 'Grow to 150 workers', target: 150, of: c => c.workers },
+];
+const goalAt = new Map<number, number>();
+/** Current goal of a colony. A goal stays passed once reached; `reached` lists those passed since the last look. */
+function goalFor(c: any) {
+  const from = goalAt.get(c.id); let i = from ?? 0;
+  while (i < GOALS.length && GOALS[i].of(c) >= GOALS[i].target) i++;
+  goalAt.set(c.id, i);
+  const g = GOALS[i];
+  return { goal: g, count: g ? Math.min(g.target, Math.floor(g.of(c))) : 0, reached: from === undefined ? [] : GOALS.slice(from, i) };
+}
+function chime(up: boolean) { if (!sound) return; audio ??= new AudioContext(); void audio.resume(); (up ? [523, 784] : [330, 220]).forEach((f, k) => { const osc = audio!.createOscillator(), gain = audio!.createGain(), at = audio!.currentTime + k * .12; osc.type = 'square'; osc.frequency.value = f; gain.gain.setValueAtTime(.03, at); gain.gain.exponentialRampToValueAtTime(.001, at + .22); osc.connect(gain).connect(audio!.destination); osc.start(at); osc.stop(at + .24); }); }
+function announce(title: string, text: string, good = true) {
+  const el = $('#banner'); el.querySelector('strong')!.textContent = title; el.querySelector('span')!.textContent = text;
+  el.classList.toggle('bad', !good); el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(bannerTimer); bannerTimer = window.setTimeout(() => { el.hidden = true; }, 5200); chime(good);
+}
+const kingdomName = (c: any) => c.society?.kingdom ?? c.name;
+function watchKingdom(id: number) {
+  const c = stats?.colonies.find((v: any) => v.id === id && v.alive);
+  if (!c) return;
+  sheet.ant.follow = false;
+  homeId = selectedColony = id;
+  $<HTMLSelectElement>('#colony-select').value = String(id);
+  updateOverlay();
+  updateRealm(stats);
+  renderer.flyTo(c.entrance.x, c.entrance.y + 13, Math.max(7, renderer.zoom));
+}
+function updateRealm(s: any) {
+  const alive = s.colonies.filter((c: any) => c.alive);
+  let home = alive.find((c: any) => c.id === homeId);
+  if (!home && alive.length) {
+    const fallen = s.colonies.find((c: any) => c.id === homeId && !c.alive);
+    home = alive[0]; homeId = home.id;
+    if (fallen && playMode()) announce('Your kingdom has fallen', `${kingdomName(fallen)} is gone. You now watch over ${kingdomName(home)}.`, false);
+  }
+  renderer.home = home && playMode() ? home.id : -1;
+  $('#realm').hidden = !home;
+  if (introPending && playMode() && scenario === 'living-world') {
+    introPending = false;
+    renderer.overview();
+  }
+  if (!home) return;
+  goalFor(home);
+  const k = home.society;
+  if (!playMode()) return;
+  if (introPending) { introPending = false; renderer.flyTo(home.entrance.x, home.entrance.y + 14, Math.max(renderer.zoom, renderer.width < 600 ? 4 : 4.5)); }
+  const cell = (v: string | number, label: string) => `<div><b>${esc(v)}</b><span>${label}</span></div>`;
+  const parts = [rgb(home.marking), kingdomName(home).replace(/^Kingdom of /, ''), k?.ruler ? `Queen ${k.ruler}` : home.species,
+    cell(home.workers, 'workers') + cell(total(home.brood), 'brood') + cell(Math.round(home.store.sugar), 'sugar') + cell(Math.round(home.store.protein), 'protein'),
+    `<span>${esc(k?.priority ?? home.stage)}</span><b>Visit nest ›</b>`];
+  const html = parts.join('\n');
+  $('#realm-next').hidden = alive.length < 2;
+  if (html === realmHtml) return;
+  realmHtml = html;
+  $('#realm-flag').style.background = parts[0]; $('#realm-name').textContent = parts[1]; $('#realm-sub').textContent = parts[2]; $('#realm-stats').innerHTML = parts[3]; $('#realm-goal').innerHTML = parts[4];
+}
+const QUIET_EVENTS = new Set(['sandbox', 'override', 'experiment', 'journal', 'ecology', 'recruit', 'wildlife', 'scenario', 'evolution', 'settlement']);
+const GRIM_EVENTS = new Set(['death', 'colony-death', 'predator', 'flood', 'strategy', 'raid', 'battle', 'queen']);
+function visitEvent(e: any) {
+  const site = e.site ?? stats?.colonies.find((c: any) => c.id === e.colony)?.entrance;
+  if (site) { sheet.ant.follow = false; renderer.flyTo(site.x, site.y, Math.max(7, renderer.zoom)); }
+}
+/** New events slide into the ticker for a few seconds. Clicking one flies the camera to the colony it concerns. */
+function updateTicker(s: any) {
+  const ev: any[] = s.events, key = (e: any) => `${e.tick}|${e.text}`;
+  if (!ev.length) return;
+  const newest = key(ev[ev.length - 1]);
+  if (newest === eventCursor) return;
+  let from = ev.length - 1;
+  if (eventCursor) { from = 0; for (let k = ev.length - 1; k >= 0; k--) if (key(ev[k]) === eventCursor) { from = k + 1; break; } }
+  eventCursor = newest;
+  if (!playMode()) return;
+  const box = $('#ticker');
+  for (const e of ev.slice(from).filter(e => !QUIET_EVENTS.has(e.kind)).slice(-3)) {
+    if (e.kind === 'impact' && e.site && s.tick - e.tick < 120) renderer.showImpact(e.site.x, e.site.y);
+    const c = s.colonies.find((c: any) => c.id === e.colony), b = document.createElement('button');
+    b.className = `tick${GRIM_EVENTS.has(e.kind) ? ' grim' : ''}`; b.innerHTML = `<i style="background:${c ? rgb(c.marking) : 'var(--edge)'}"></i><span>${esc(e.text)}</span>`;
+    b.disabled = !e.site && !c; b.title = b.disabled ? '' : 'Visit event site'; b.onclick = () => visitEvent(e);
+    box.append(b); while (box.children.length > 4) box.firstChild!.remove();
+    setTimeout(() => b.remove(), 11000);
+    if (e.colony === homeId && e.kind === 'strategy' && e.text.includes('went to war')) announce('War', e.text, false);
+    if (e.colony === homeId && e.kind === 'death') announce('The queen is dead', e.text, false);
+  }
+}
+$('#realm-open').onclick = () => openColonySheet(homeId);
+$('#realm-goal').onclick = () => watchKingdom(homeId);
+$('#realm-next').onclick = () => { const alive = (stats?.colonies ?? []).filter((c: any) => c.alive), next = alive[(alive.findIndex((c: any) => c.id === homeId) + 1) % alive.length]; if (next) watchKingdom(next.id); };
+$('#world-overview').onclick = () => { sheet.ant.follow = false; renderer.overview(); };
 const STATUS_COLOR: Record<string, string> = { war: '#e0675c', tension: '#e7bd69', neutral: '#9aa3a8', peace: '#8fd18a', alliance: '#7fb7ff' };
 function kingdomHtml(k: any): string {
   if (!k) return '';
@@ -221,15 +359,9 @@ function colonySheet(c: any): string {
   let body = '';
   if (t === 'overview') {
     const brood = c.brood.reduce((x: number, y: number) => x + y, 0);
-    const delivered = c.stats.foodIn.reduce((sum: number, n: number) => sum+n, 0);
-    const goals = [
-      {label:'Bring home 25 food loads', count:delivered, target:25},
-      {label:'Raise ten new workers', count:c.stats.workersEclosed, target:10},
-      {label:'Found a daughter colony', count:c.stats.daughterColonies, target:1},
-    ];
-    const goal = goals.find(g => g.count < g.target);
+    const { goal, count } = goalFor(c);
     body = (k ? `<section class="nest-mandate" style="--mark:${rgb(c.marking)}"><small>Colony priority</small><strong>${esc(k.priority)}</strong><p>${esc(k.priorityText)}</p></section>` + kv('Ruler', k.ruler ? `Queen ${k.ruler}${k.reign > 1 ? ` (#${k.reign})` : ''}` : 'none') + kv('Culture', k.culture) + bar('Morale', k.morale / 100, '#8fd18a') : '')
-      + sec('Colony challenge') + (goal ? bar(goal.label, goal.count/goal.target, '#c5ce91', `${goal.count}/${goal.target}`) : '<p>Dynasty established. All three milestones reached.</p>')
+      + sec('Colony challenge') + (goal ? `<p>${esc(goal.label)}</p>` + bar(`Goal ${GOALS.indexOf(goal) + 1} of ${GOALS.length}`, count/goal.target, '#c5ce91', `${count}/${goal.target}`) : '<p>Dynasty established. Every goal reached.</p>')
       + kv('Species', c.species) + kv('Stage', c.stage) + kv('Age', `${c.ageDays.toFixed(1)} days · generation ${c.generation}`)
       + sec('Population') + popChart(c) + kv('Born / died today', `${c.today?.births ?? 0} / ${c.today?.deaths ?? 0}`) + kv('Crowding', `${c.density} ants per 100 nest cells`) + kv('Nest', `${c.nestVolume} cells dug · ${c.nestDepth} deep`) + kv('Workers', `${c.workers}${c.majors ? ` (${c.majors} soldiers)` : ''}`) + kv('Queens', c.queens) + kv('Winged', c.alates) + kv('Brood', `${brood} (${c.brood[0]} eggs · ${c.brood[1]} larvae · ${c.brood[2]} pupae)`)
       + sec('Stores') + kv('Sugar', Math.round(c.store.sugar)) + kv('Protein', Math.round(c.store.protein)) + kv('Seeds', Math.round(c.store.seed))
@@ -366,7 +498,7 @@ $('#sheets').addEventListener('click', (e) => {
       }
       case 'kingdom': openColonySheet(Number(act.dataset.colony)); break;
       case 'traits': if (a) traitManager(a.id, `${a.name ?? a.caste} (${a.colony})`, a.named ?? []); break;
-      case 'focus': if (c) renderer.focus(c.entrance.x, c.entrance.y + 12); break;
+      case 'focus': if (c) renderer.flyTo(c.entrance.x, c.entrance.y + 12, Math.max(5, renderer.zoom)); break;
       case 'queen-traits': if (c?.queenId) traitManager(c.queenId, `queen of ${c.name}`, c.queenTraits ?? []); break;
       case 'overlay': case 'pantry': case 'nursery': {
         if (!c) break;
@@ -412,8 +544,11 @@ function holdBrush(t:number){
   if(renderer.hover&&t-heldBrushAt>=1000/30){paint(renderer.hover.x,renderer.hover.y);heldBrushAt=t;}
   heldBrushFrame=requestAnimationFrame(holdBrush);
 }
-const toolHints: Record<string,string> = { inspect: 'Left-click a cell or ant to inspect it.', dig: 'Drag to excavate. Food and water stay in place.', pan: 'Drag to move around. Scroll to zoom.', queen: 'Click a surface to introduce one mated founding queen.', colony: 'Sandbox introduction: click to place a queen and 35 workers.', heat: 'Drag to heat the local temperature field immediately. Shift intensifies.', cool: 'Drag to cool the local temperature field immediately. Shift intensifies.', humid: 'Drag to add soil moisture and raise local humidity.', dry: 'Drag to remove moisture and lower humidity.', toxin: 'Drag to apply toxic contamination. It decays over time.', rain: 'Click to start a short local rain shower.', erase: 'Drag to remove material, food, or water.', spider: 'Click an open surface to introduce a spider.', springtail: 'Click an open surface to introduce a decomposer.',pick:'Click a cell to select its material. Middle-click also picks.',charge:'Apply electrical charge. Shift intensifies; conductors carry it to connected devices.',mix:'Shuffle movable particles within the brush. Fixed solids stay in place.',smash:'Crush brittle solids into falling powders: stone, glass, wood, ice, clay and sugar.',drag:'Drag existing powder, liquid or gas into empty space. Matter is moved, not copied.' };
+const toolHints: Record<string,string> = { inspect: 'Drag to move around, scroll to zoom. Click an ant or the ground to inspect it.', dig: 'Drag to excavate. Food and water stay in place.', pan: 'Drag to move around. Scroll to zoom.', queen: 'Click a surface to introduce one mated founding queen.', colony: 'Sandbox introduction: click to place a queen and 35 workers.', heat: 'Drag to heat the local temperature field immediately. Shift intensifies.', cool: 'Drag to cool the local temperature field immediately. Shift intensifies.', humid: 'Drag to add soil moisture and raise local humidity.', dry: 'Drag to remove moisture and lower humidity.', toxin: 'Drag to apply toxic contamination. It decays over time.', rain: 'Click to start a short local rain shower.', erase: 'Drag to remove material, food, or water.', spider: 'Click an open surface to introduce a spider.', springtail: 'Click an open surface to introduce a decomposer.',pick:'Click a cell to select its material. Middle-click also picks.',charge:'Apply electrical charge. Shift intensifies; conductors carry it to connected devices.',mix:'Shuffle movable particles within the brush. Fixed solids stay in place.',smash:'Crush brittle solids into falling powders: stone, glass, wood, ice, clay and sugar.',drag:'Drag existing powder, liquid or gas into empty space. Matter is moved, not copied.' };
 toolHints.lookup='Click a cell to open its material information.';
+toolHints.meadow = 'Plant a patch of fertile soil with living stems. Click near the surface.';
+toolHints.dune = 'Raise a ridge of loose sand. Click near the surface.';
+toolHints.meteor = 'Strike the world once to carve a crater and ignite its rim.';
 toolHints.mix='Shuffle movable particles. Shift includes flame, spark and smoke; fixed walls stay in place.';
 toolHints.smash='Crush brittle material. Shift grinds rock and gravel further into sand.';
 function toast(text: string, error = false) { const el = $('#toast'); el.textContent = text; el.classList.toggle('error', error); el.classList.add('show'); setTimeout(() => el.classList.remove('show'), error ? 8000 : 3800); }
@@ -466,12 +601,89 @@ $('#modal-close').onclick = closeModal;
 $('#modal').addEventListener('click', e => { if (e.target === $('#modal')) { const r = $('#modal').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeModal(); } });
 $('#modal').addEventListener('close', () => { modalKind = ''; });
 
+function chooseFamily(name: string) {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-power-family]')) el.hidden = el.dataset.powerFamily !== name;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-family]')) el.setAttribute('aria-pressed', String(el.dataset.family === name));
+  $('#power-species-label').hidden = name !== 'Life';
+}
+$('#hotbar').addEventListener('click', e => {
+  const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-family]');
+  if (tab) { chooseFamily(tab.dataset.family!); setTool('inspect'); }
+});
+$('#power-radius').oninput = () => {
+  const brush = $<HTMLInputElement>('#brush');
+  brush.value = $<HTMLInputElement>('#power-radius').value;
+  brush.dispatchEvent(new Event('input'));
+};
+chooseFamily('Nurture');
+
+function worldPowers() {
+  if (!stats) return;
+  const living = stats.colonies.filter((c: any) => c.alive);
+  const options = living.map((c: any) => `<option value="${c.id}">${esc(kingdomName(c))}</option>`).join('');
+  const laws = [['weather','Seasonal weather'], ['naturalPredators','Wild predator arrivals']] as const;
+  const layers = [['none','Landscape'],['territory','Territories'],['trail','Foraging trails'],['tunnels','Tunnels']] as const;
+  const actions = stats.scenario.actions ?? [];
+  openModal('World powers', `<div class="world-actions"><button id="power-new">New world</button><button id="power-history">World history</button>${recentSave ? `<button id="power-continue">Continue · ${esc(recentSave.name)}</button>` : ''}</div>
+    ${actions.length ? `<h3>${esc(stats.scenario.title)}</h3><div class="world-actions">${actions.map((a: any, i: number) => `<button data-world-action="${i}">${esc(a.label)}</button>`).join('')}</div>` : ''}
+    <h3>Map layers</h3><div class="world-actions">${layers.map(([v,label]) => `<button data-layer="${v}" aria-pressed="${v === $<HTMLSelectElement>('#overlay').value}">${label}</button>`).join('')}</div>
+    <h3>World laws</h3><div class="world-laws">${laws.map(([key,label]) => `<label><input type="checkbox" data-law="${key}" ${stats.settings[key]?'checked':''}> ${label}</label>`).join('')}</div>
+    <h3>Diplomacy</h3>${living.length < 2 ? '<p>Introduce a second kingdom to influence its relations.</p>' : `<div class="diplomacy-pair"><label>First kingdom<select id="realm-from">${options}</select></label><label>Second kingdom<select id="realm-to">${options}</select></label></div>
+    <div class="world-actions"><button data-treaty="truce">Make peace · 10 days</button><button data-treaty="rivalry">Provoke rivalry</button></div>`}`, 'world-powers');
+  $('#power-new').onclick = newWorldDialog;
+  $('#power-history').onclick = worldHistory;
+  document.querySelectorAll<HTMLElement>('[data-world-action]').forEach(b => b.onclick = () => {
+    send({ type:'scenarioAction', index:Number(b.dataset.worldAction) });
+    closeModal();
+  });
+  if (recentSave) $('#power-continue').onclick = () => { send({ type:'load', slot:recentSave!.slot }); closeModal(); };
+  document.querySelectorAll<HTMLElement>('[data-layer]').forEach(b => b.onclick = () => {
+    selectedColony = homeId;
+    $<HTMLSelectElement>('#colony-select').value = String(homeId);
+    $<HTMLSelectElement>('#overlay').value = b.dataset.layer!;
+    updateOverlay();
+    closeModal();
+  });
+  for (const [key] of laws) {
+    const input = $<HTMLInputElement>(`[data-law="${key}"]`);
+    input.onchange = () => send({ type:'cmd', cmd:{ t:'setting', key, value:input.checked } });
+  }
+  if (living.length < 2) return;
+  const from = $<HTMLSelectElement>('#realm-from'), to = $<HTMLSelectElement>('#realm-to');
+  from.value = String(homeId);
+  if (from.selectedIndex < 0) from.selectedIndex = 0;
+  to.selectedIndex = from.selectedIndex === 0 ? 1 : 0;
+  const buttons = document.querySelectorAll<HTMLButtonElement>('[data-treaty]');
+  from.onchange = to.onchange = () => buttons.forEach(b => b.disabled = from.value === to.value);
+  buttons.forEach(b => b.onclick = () => {
+    send({ type:'beginEdit' });
+    send({ type:'cmd', cmd:{ t:'diplomacy', from:Number(from.value), to:Number(to.value), action:b.dataset.treaty as 'truce'|'rivalry' } });
+    send({ type:'endEdit' });
+    closeModal();
+  });
+}
+function worldHistory() {
+  const events = stats.events.filter((e: any) => !QUIET_EVENTS.has(e.kind) || e.kind === 'scenario').slice().reverse();
+  openModal('World history', `<div class="history-list">${events.map((e: any, i: number) => `<article><time>Day ${1 + Math.floor(e.tick / 3600)}</time><span>${esc(e.text)}</span>${e.site || stats.colonies.some((c: any) => c.id === e.colony) ? `<button data-visit="${i}">Visit</button>` : ''}</article>`).join('') || '<p>Major world events will appear here.</p>'}</div>`, 'world-history');
+  document.querySelectorAll<HTMLElement>('[data-visit]').forEach(b => b.onclick = () => { closeModal(); visitEvent(events[Number(b.dataset.visit)]); });
+}
+$('#world-powers').onclick = worldPowers;
+$('#scenario-powers').onclick = e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-intervene]');
+  if (b) send({ type:'scenarioAction', index:Number(b.dataset.intervene) });
+};
+
 function newWorldDialog() {
-  openModal('A new small world', `<p class="muted">Start with a founding queen, or try a seeded experiment. Creating a world replaces the current run; save it first if you want to return.</p><div class="form-grid"><label>World seed<input id="new-seed" type="number" min="0" max="4294967295" value="${seed}"></label><label>Biology mode<select id="new-mode">${Object.entries(MODES).map(([k,v]) => `<option value="${k}" ${mode===k?'selected':''}>${v.label}</option>`).join('')}</select></label><label>World size<select id="new-size"><option value="scenario">Scenario default</option><option value="384,192">Compact · 384 × 192</option><option value="512,256">Standard · 512 × 256</option><option value="768,384">Large · experimental</option></select></label><label>Kingdoms (generated world)<input id="new-colonies" type="number" min="1" max="8" value="3"></label></div><div class="scenario-list">${SCENARIOS.map(s => `<button class="scenario-option ${s.id===scenario?'selected':''}" data-scenario="${s.id}"><strong>${s.title}</strong><small>${s.blurb}</small></button>`).join('')}</div><p id="mode-note" class="notice">${MODES[mode].description}</p><button id="create-world" class="primary">Create world</button>`, 'new');
+  const featured = ['living-world','sandbox','first-colony','colony-wars','empty'];
+  const tile = (s: typeof SCENARIOS[number]) => `<button class="scenario-option ${s.id === scenario ? 'selected' : ''}" data-scenario="${s.id}"><strong>${esc(s.title)}</strong><small>${esc(s.blurb)}</small></button>`;
+  const worlds = featured.map(id => tile(SCENARIOS.find(s => s.id === id)!)).join('');
+  const experiments = SCENARIOS.filter(s => !featured.includes(s.id)).map(tile).join('');
+  openModal('Create a world', `<p class="muted">Generate a meadow with kingdoms, start with one queen, or draw on an empty canvas. Save your current world before replacing it.</p><div class="form-grid"><label>World seed<input id="new-seed" type="number" min="0" max="4294967295" value="${seed}"></label><button id="random-seed" type="button">Roll a seed</button><label>Biology mode<select id="new-mode">${Object.entries(MODES).map(([k,v]) => `<option value="${k}" ${mode===k?'selected':''}>${v.label}</option>`).join('')}</select></label><label>World size<select id="new-size"><option value="scenario">Scenario default</option><option value="384,192">Compact · 384 × 192</option><option value="512,256">Standard · 512 × 256</option><option value="768,384">Large · experimental</option></select></label><label>Kingdoms (generated world)<input id="new-colonies" type="number" min="0" max="8" value="3"></label></div><div class="scenario-list">${worlds}</div><h3>Experiments and challenges</h3><div class="scenario-list">${experiments}</div><p id="mode-note" class="notice">${MODES[mode].description}</p><button id="create-world" class="primary">Create world</button>`, 'new');
   let chosen = scenario;
+  $('#random-seed').onclick = () => { $<HTMLInputElement>('#new-seed').value = String(crypto.getRandomValues(new Uint32Array(1))[0]); };
   $('#new-mode').onchange = () => { $('#mode-note').textContent = MODES[$<HTMLSelectElement>('#new-mode').value as Mode].description; };
   document.querySelectorAll<HTMLElement>('[data-scenario]').forEach(b => b.onclick = () => { chosen = b.dataset.scenario!; document.querySelectorAll('[data-scenario]').forEach(x => x.classList.toggle('selected', x === b)); const sm = SCENARIOS.find(s=>s.id===chosen)!.mode; $<HTMLSelectElement>('#new-mode').value=sm; $('#mode-note').textContent=MODES[sm].description; });
-  $('#create-world').onclick = () => { const size = $<HTMLSelectElement>('#new-size').value; scenario=chosen; seed=Number($<HTMLInputElement>('#new-seed').value)>>>0; mode=$<HTMLSelectElement>('#new-mode').value as Mode; selectedColony=-1; send({type:'new', opts:{scenario,seed,mode,world:{colonies:Math.max(1,Math.min(8,Number($<HTMLInputElement>('#new-colonies').value)||3))},...(size==='scenario'?{}:{size:size.split(',').map(Number) as [number,number]})}}); closeModal(); setRunning(true); };
+  $('#create-world').onclick = () => { const size = $<HTMLSelectElement>('#new-size').value; scenario=chosen; seed=Number($<HTMLInputElement>('#new-seed').value)>>>0; mode=$<HTMLSelectElement>('#new-mode').value as Mode; selectedColony=-1; send({type:'new', opts:{scenario,seed,mode,world:{colonies:Math.max(0,Math.min(8,Number($<HTMLInputElement>('#new-colonies').value || 3)))},...(size==='scenario'?{}:{size:size.split(',').map(Number) as [number,number]})}}); closeModal(); setRunning(true); };
 }
 function guide() {
   const s = stats?.scenario;
@@ -489,7 +701,7 @@ function guide() {
 }
 function saves(list: any[] = []) {
   openModal('Keep this ecosystem', `<div class="save-row"><input id="save-name" aria-label="Save name" value="${esc(stats?.scenario?.title??'My colony')} · day ${stats?.day??1}"><button id="save-now" class="primary">Save new slot</button></div><p class="muted">Saved on this browser using IndexedDB. Export a portable file to keep a backup.</p><div class="saves-list">${list.length?list.map(s=>`<div class="save-item"><div><strong>${esc(s.name)}</strong><small>${esc(new Date(s.savedAt).toLocaleString())} · ${s.summary?.ants??0} ants</small></div><button data-load="${esc(s.slot)}">Load</button><button data-delete="${esc(s.slot)}" aria-label="Delete ${esc(s.name)}">×</button></div>`).join(''):'<p>No local saves yet.</p>'}</div><div class="button-row"><button id="export">Export world</button><button id="import">Import world</button></div>`, 'saves');
-  $('#save-now').onclick=()=>{send({type:'save',slot:`world-${Date.now()}`,name:$<HTMLInputElement>('#save-name').value.slice(0,100)||'My colony'});};
+  $('#save-now').onclick=()=>{send({type:'save',slot:`world-${Date.now()}`,view:{ home:homeId, x:(renderer.width/2-renderer.ox)/renderer.zoom, y:(renderer.height/2-renderer.oy)/renderer.zoom, zoom:renderer.zoom, goals:[...goalAt] },name:$<HTMLInputElement>('#save-name').value.slice(0,100)||'My colony'});};
   $('#export').onclick=()=>send({type:'export'}); $('#import').onclick=()=>$<HTMLInputElement>('#file-input').click();
   document.querySelectorAll<HTMLElement>('[data-load]').forEach(b=>b.onclick=()=>{send({type:'load',slot:b.dataset.load!});closeModal();});
   document.querySelectorAll<HTMLElement>('[data-delete]').forEach(b=>b.onclick=()=>{if(b.dataset.confirm){send({type:'deleteSave',slot:b.dataset.delete!});}else{b.dataset.confirm='yes';b.textContent='Delete?';}});
@@ -573,7 +785,7 @@ let bearing = 0;
 const bearings = ['east', 'down-right', 'down', 'down-left', 'west', 'up-left', 'up', 'up-right'];
 function enterAnt(id: number) {
   bearing = 0;
-  send({type:'cmd', cmd:{t:'playWorker', id}});
+  send({type:'cmd', cmd:{t:'playWorker', id, ...(!id && {colonyId:homeId})}});
   if (!running) setRunning(true);
 }
 $('#pantry-run').onclick = () => enterAnt(0);
@@ -611,6 +823,8 @@ function showEye(p: any) {
     $('#eye-hint').textContent = '';
     return;
   }
+  const owner = stats.colonies.find((c: any) => c.id === p.colonyId);
+  $('#eye-title').textContent = owner ? `Pantry run · ${kingdomName(owner)}` : 'Pantry run';
   drawAntEye($<HTMLCanvasElement>('#eye-scene'), renderer, p.x, p.y, bearing * Math.PI / 4);
   $('#eye-status').textContent = `${p.deliveries >= 3 ? 'Pantry run complete' : 'Bring home three food loads'} \u00b7 ${p.deliveries} delivered \u00b7 ${p.cargo ? MATERIALS[p.cargo].name : 'Empty mandibles'}`;
   let scent = '';
@@ -630,7 +844,7 @@ function updateStats(s: any) {
   // A sampled status sent before the latest toggle must not reverse the next click.
   if(s.runRevision<runRevision)return;
   stats=s;
-  const playable = s.colonies.some((c: any) => c.alive && c.workers > 0);
+  const playable = s.colonies.some((c: any) => c.alive && (homeId < 0 || c.id === homeId) && c.workers > 0);
   $<HTMLButtonElement>('#pantry-run').disabled = !playable;
   $('#pantry-run').title = playable ? 'Bring home three food loads as a worker' : 'A colony needs a worker before you can play';
   showEye(s.player);
@@ -660,6 +874,8 @@ function updateStats(s: any) {
   }
   else if(cell){lastInspect='';$('#inspect-detail').innerHTML=`<div class="inspect-title">${esc(cell.material)}<small>${cell.x}, ${cell.y}</small></div><p>${esc(cell.description)}</p>${cell.lines.map((l:string)=>`<p>${esc(l)}</p>`).join('')}`;}
   updateCellCard(s);
+  updateRealm(s);
+  updateTicker(s);
   renderSheets(s);
   if(document.body.classList.contains('panel-hidden'))return;
   if(c){
@@ -677,11 +893,33 @@ function updateStats(s: any) {
 
 worker.onmessage=e=>{
   const m=e.data;
-  if(m.type==='ready'){send({type:'new',opts:{scenario,seed}});send({type:'speed',speed:1});setRunning(true);}
+  if(m.type==='ready'){send({type:'recentSave'});send({type:'new',opts:{scenario,seed}});send({type:'speed',speed:1});setRunning(true);}
   if(m.type==='world'){
     evolution = null;
     species=m.species;mode=m.mode;seed=m.seed;scenario=m.scenario.id;renderer.species=species;renderer.notes=m.scenario.notes??[];if(m.cutaway!==undefined)renderer.cutaway=m.cutaway;
-    if(!m.keepView)renderer.reset(m.W,m.H);
+    if(!m.keepView){renderer.reset(m.W,m.H);homeId=-1;goalAt.clear();eventCursor='';realmHtml='';introPending=true;$('#ticker').replaceChildren();$('#realm').hidden=true;}
+    $('#scenario-powers').innerHTML = (m.scenario.actions ?? []).map((a: any, i: number) => `<button data-intervene="${i}" title="${esc(a.label)}">${esc(a.label.split(': ')[0])}</button>`).join('');
+    $('#scenario-powers').hidden = !m.scenario.actions?.length;
+    if (!m.keepView) {
+      sheet.ant.follow = false;
+      sheet.ant.open = sheet.colony.open = false;
+      selectedColony = -1;
+      $<HTMLSelectElement>('#overlay').value = 'none';
+      updateOverlay();
+      if (m.view && Number.isFinite(m.view.zoom) && m.view.zoom > 0 && Number.isFinite(m.view.x) && Number.isFinite(m.view.y)) {
+        homeId = selectedColony = m.view.home;
+        introPending = false;
+        renderer.zoom = m.view.zoom;
+        renderer.ox = renderer.width / 2 - m.view.x * renderer.zoom;
+        renderer.oy = renderer.height / 2 - m.view.y * renderer.zoom;
+        for (const [id,index] of m.view.goals ?? []) goalAt.set(id,index);
+      }
+    }
+    const speciesPicker = $<HTMLSelectElement>('#power-species'), selectedSpecies = speciesPicker.value;
+    speciesPicker.innerHTML = species.map(s => `<option value="${esc(s.id)}">${esc(s.commonName || s.name)}</option>`).join('');
+    if (species.some(s => s.id === selectedSpecies)) speciesPicker.value = selectedSpecies;
+    // particle labs are about the materials, so they open with the full workbench
+    document.body.classList.toggle('play-mode',!(benchWanted||m.cutaway===false));
     $('#world-title').textContent=m.scenario.title;$('#mode-badge').textContent=MODES[mode].label;$('#seed-label').textContent=String(seed);$('#position').textContent=`${m.W} × ${m.H} cells`;palette();
   }
   if(m.type==='frame'){try{renderer.accept(m);}finally{send({type:'frameAck',id:m.id});}}
@@ -691,7 +929,8 @@ worker.onmessage=e=>{
   if(m.type==='error')toast(m.text,true);
   if(m.type==='saved'){toast('World saved in this browser');send({type:'listSaves'});}
   if(m.type==='loaded'){setRunning(false);toast('World loaded · paused');}
-  if(m.type==='saves')saves(m.list);
+  if(m.type==='recentSave') recentSave = m.save;
+  if(m.type==='saves'){recentSave = m.list.slice().sort((a:any,b:any)=>b.savedAt.localeCompare(a.savedAt))[0]; saves(m.list);}
   if(m.type==='brainsResult')toast(m.text);
   if(m.type==='brainsExported'){const url=URL.createObjectURL(new Blob([m.text],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=m.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('Brain bank exported');}
   if(m.type==='speciesResult'){toast(m.ok?`Imported ${m.name}`:m.errors.join(' '),!m.ok);}
@@ -726,8 +965,8 @@ $('#toggle-gui').onclick=toggleGUI;$('#restore-ui').onclick=toggleGUI;
 $('#collapse').onclick=()=>document.body.classList.add('panel-hidden');$('#sidebar-toggle').onclick=()=>{document.body.classList.toggle('panel-hidden');if(stats)updateStats(stats);};
 $('#colony-select').onchange=()=>{selectedColony=Number($<HTMLSelectElement>('#colony-select').value);updateOverlay();};
 $('#overlay').onchange=updateOverlay;
-function updateOverlay(){const kind=$<HTMLSelectElement>('#overlay').value as OverlayKind,c=stats?.colonies.find((c:any)=>c.id===selectedColony);send({type:'overlay',kind,colony:c?.slot??-1,trait:6});const el=$('#overlay-legend');el.hidden=kind==='none';el.textContent=kind==='food'?'Gold = sugar ? coral = protein ? olive = seeds, including nest stores':kind==='brood'?'Ivory = eggs ? orange = larvae ? violet = pupae':kind==='tunnels'?'Excavated passages of the selected colony':kind==='trait'?'Worker water balance ? brighter = higher colony average':kind==='trail'?'Foraging trail · stronger marks = more signal':kind==='temperature'?'Temperature · blue cool → red hot':kind==='territory'?'Recent visits · colony markings':`${$<HTMLSelectElement>('#overlay').selectedOptions[0].text} · faint → strong`;}
-$('#brush').oninput=()=>{renderer.brush=Number($<HTMLInputElement>('#brush').value);$('#brush-value').textContent=String(renderer.brush*2+1);};
+function updateOverlay(){const kind=$<HTMLSelectElement>('#overlay').value as OverlayKind,c=stats?.colonies.find((c:any)=>c.id===selectedColony);send({type:'overlay',kind,colony:c?.slot??-1,trait:6});const el=$('#overlay-legend');el.hidden=kind==='none';el.textContent=kind==='food'?'Gold = sugar, coral = protein, olive = seeds, including nest stores':kind==='brood'?'Ivory = eggs, orange = larvae, violet = pupae':kind==='tunnels'?'Excavated passages of the selected colony':kind==='trait'?'Worker water balance: brighter = higher colony average':kind==='trail'?'Foraging trail · stronger marks = more signal':kind==='temperature'?'Temperature · blue cool → red hot':kind==='territory'?'Recent visits · colony markings':`${$<HTMLSelectElement>('#overlay').selectedOptions[0].text} · faint → strong`;}
+$('#brush').oninput=()=>{renderer.brush=Number($<HTMLInputElement>('#brush').value);$('#brush-value').textContent=String(renderer.brush*2+1);$<HTMLInputElement>('#power-radius').value=String(renderer.brush);$('#power-width').textContent=String(renderer.brush*2+1);};
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-tool]');if(b){setTool(b.dataset.tool!,b.dataset.mat?Number(b.dataset.mat):undefined);beep();}const tab=(e.target as HTMLElement).closest<HTMLElement>('[data-cat]');if(tab){cat=tab.dataset.cat!;palette();}});
 async function importFile(input: HTMLInputElement, sp=false){const file=input.files?.[0];if(!file)return;try{if(file.size>100*1024*1024)throw new Error('File exceeds the 100 MB import limit.');if(sp)send({type:'importSpecies',json:await file.text()});else{send({type:'import',data:await file.arrayBuffer()});closeModal();}}catch(e){toast((e as Error).message,true);}input.value='';}
 $('#file-input').onchange=()=>void importFile($('#file-input'));$('#species-file').onchange=()=>void importFile($('#species-file'),true);
@@ -738,11 +977,12 @@ function paint(x:number,y:number){
   else if(tool==='paint')cmd={t:'paint',mat:material,x,y,r,replace:$<HTMLInputElement>('#replace').checked,...(material===M.DYE||material===M.COLOR_SAND?{tint:(0xff000000|parseInt($<HTMLInputElement>('#paint-color').value.slice(1),16))>>>0}:{})};
   else if(tool==='color')cmd={t:'color',x,y,r,tint:(0xff000000|parseInt($<HTMLInputElement>('#paint-color').value.slice(1),16))>>>0};
   else if(tool==='mix'||tool==='smash')cmd={t:tool,x,y,r,intense:intensify};
-  else if(tool==='dig'||tool==='erase'||tool==='toxin'||tool==='rain')cmd={t:tool,x,y,r};
+  else if(tool==='meadow'||tool==='dune')cmd={t:'habitat',kind:tool,x,y,r};
+  else if(tool==='dig'||tool==='erase'||tool==='toxin'||tool==='rain'||tool==='meteor')cmd={t:tool,x,y,r};
   else if(tool==='charge')cmd={t:'charge',x,y,r,amount:intensify?255:96};
   else if(tool==='heat'||tool==='cool')cmd={t:'heat',x,y,r,amount:(tool==='heat'?1:-1)*(intensify?10:2)};
   else if(tool==='humid'||tool==='dry')cmd={t:'humidity',x,y,r,amount:tool==='humid'?1:-1};
-  else if(tool==='queen'||tool==='colony'){const sp=$<HTMLSelectElement>('#species')?.value??species[0]?.id;if(!sp)return;cmd=tool==='queen'?{t:'queen',species:sp,x,y}:{t:'colony',species:sp,x,y,workers:35};}
+  else if(tool==='queen'||tool==='colony'){const sp=(playMode()?$<HTMLSelectElement>('#power-species').value:$<HTMLSelectElement>('#species')?.value)||species[0]?.id;if(!sp)return;cmd=tool==='queen'?{t:'queen',species:sp,x,y}:{t:'colony',species:sp,x,y,workers:35};}
   else if(tool==='spider'||tool==='springtail'||tool.startsWith('animal:'))cmd={t:'critter',kind:tool.startsWith('animal:')?tool.slice(7):tool,x,y};else return;
   queueBrush(cmd);
 }
@@ -755,14 +995,17 @@ function paintShape(a:{x:number;y:number},b:{x:number;y:number},shape:string){
 const local=(e:PointerEvent|WheelEvent)=>{const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
 canvas.oncontextmenu=e=>e.preventDefault();
 function pickAt(w:{x:number;y:number}){if(w.x<0||w.y<0||w.x>=renderer.W||w.y>=renderer.H)return;const m=renderer.map[w.y*renderer.W+w.x];if(m===M.AIR){setTool('erase');return;}const d=MATERIALS[m];cat=d.category==='food'?'food':d.state==='powder'?'powders':d.state==='liquid'?'liquids':d.state==='gas'?'gases':'solids';palette();setTool('paint',m);}
+function singlePlacement() { return tool.startsWith('animal:') || ['queen','colony','spider','springtail','rain','meteor','meadow','dune'].includes(tool); }
 function toolCursor(){return tool==='pan'?'grab':['inspect','pick','lookup'].includes(tool)?'crosshair':'none';}
 const touches=new Map<number,{x:number;y:number}>();
 let pinch:{d:number;x:number;y:number}|null=null,miniDrag=false,panPick:{x:number;y:number}|null=null,panMoved=0,lastClient={x:0,y:0},spacePanned=false;
+// Look tool: a drag moves the camera, a click without movement inspects what is under the pointer.
+let lookPick:{w:{x:number;y:number};p:{x:number;y:number}}|null=null;
 const pinchState=()=>{const [a,b]=[...touches.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2};};
 // A second finger turns a touch stroke into a pinch; whatever the first finger began is closed as one edit.
-function abortStroke(){if(heldBrushFrame)cancelAnimationFrame(heldBrushFrame);heldBrushFrame=0;const wasEdit=stroke;shapeStart=null;renderer.preview=null;stroke=false;dragging=false;lastPoint=null;eraseStroke=false;flushBrush();if(wasEdit)send({type:'endEdit'});}
+function abortStroke(){if(heldBrushFrame)cancelAnimationFrame(heldBrushFrame);heldBrushFrame=0;const wasEdit=stroke;shapeStart=null;renderer.preview=null;stroke=false;dragging=false;lookPick=null;lastPoint=null;eraseStroke=false;flushBrush();if(wasEdit)send({type:'endEdit'});}
 canvas.onpointerdown=e=>{
- e.preventDefault();canvas.focus();const p=local(e),w=renderer.world(p.x,p.y);renderer.hover=w;
+ e.preventDefault();canvas.focus();renderer.stopFly();const p=local(e),w=renderer.world(p.x,p.y);renderer.hover=w;
  if(e.pointerType==='touch'){touches.set(e.pointerId,p);if(touches.size>=2){abortStroke();pinch=pinchState();return;}}
  canvas.setPointerCapture(e.pointerId);lastClient={x:e.clientX,y:e.clientY};
  if(e.button===0&&renderer.minimapAt(p.x,p.y)){miniDrag=true;renderer.centerFromMinimap(p.x,p.y);return;}
@@ -774,13 +1017,13 @@ canvas.onpointerdown=e=>{
  if(dragging){if(space)spacePanned=true;canvas.style.cursor='grabbing';return;}
  if(tool==='pick'&&!eraseStroke){pickAt(w);stroke=false;return;}
  if(tool==='lookup'&&!eraseStroke){if(w.x>=0&&w.y>=0&&w.x<renderer.W&&w.y<renderer.H)elementInfo(renderer.map[w.y*renderer.W+w.x]);stroke=false;return;}
- if(tool==='inspect'&&!eraseStroke){send({type:'selectAnt',...w,radius:Math.max(1,5/renderer.zoom)});$('#inspector').setAttribute('open','');showCellCard(w,p);stroke=false;return;}
- send({type:'beginEdit'});const shape=eraseStroke?'brush':$<HTMLSelectElement>('#draw-shape').value;
+ if(tool==='inspect'&&!eraseStroke){dragging=true;stroke=false;panMoved=0;lookPick={w,p};return;}
+ send({type:'beginEdit'});const shape=eraseStroke||playMode()?'brush':$<HTMLSelectElement>('#draw-shape').value;
  if(intensify&&lineAnchor&&['paint','dig','erase'].includes(tool)){paintShape(lineAnchor,w,'line');stroke=false;flushBrush();send({type:'endEdit'});}
  else if(shape==='fill'){paintShape(w,w,'fill');stroke=false;flushBrush();send({type:'endEdit'});}
  else if(shape!=='brush'&&tool!=='drag')shapeStart={...w};else if(tool!=='drag'){
   paint(w.x,w.y);
-  if(eraseStroke||(!tool.startsWith('animal:')&&!['queen','colony','spider','springtail','rain'].includes(tool))){heldBrushAt=performance.now();if(!heldBrushFrame)heldBrushFrame=requestAnimationFrame(holdBrush);}
+  if(eraseStroke||!singlePlacement()){heldBrushAt=performance.now();if(!heldBrushFrame)heldBrushFrame=requestAnimationFrame(holdBrush);}
  }
  lineAnchor=w;beep();
 };
@@ -788,7 +1031,7 @@ canvas.onpointermove=e=>{
  const p=local(e);
  if(touches.has(e.pointerId)){touches.set(e.pointerId,p);if(pinch&&touches.size>=2){const n=pinchState();renderer.zoomAt(n.d/pinch.d,n.x,n.y);renderer.ox+=n.x-pinch.x;renderer.oy+=n.y-pinch.y;pinch=n;return;}}
  if(miniDrag){renderer.centerFromMinimap(p.x,p.y);return;}
- if(dragging){const dx=e.clientX-lastClient.x,dy=e.clientY-lastClient.y;lastClient={x:e.clientX,y:e.clientY};renderer.ox+=dx;renderer.oy+=dy;panMoved+=Math.abs(dx)+Math.abs(dy);return;}
+ if(dragging){const dx=e.clientX-lastClient.x,dy=e.clientY-lastClient.y;lastClient={x:e.clientX,y:e.clientY};renderer.ox+=dx;renderer.oy+=dy;panMoved+=Math.abs(dx)+Math.abs(dy);if(lookPick&&panMoved>=5)canvas.style.cursor='grabbing';return;}
  if(!stroke&&!shapeStart&&renderer.minimapAt(p.x,p.y)){renderer.hover=null;canvas.style.cursor='pointer';return;}
  canvas.style.cursor=toolCursor();
  const w=renderer.world(p.x,p.y);renderer.hover=w;intensify=e.shiftKey||shiftLatched;
@@ -796,7 +1039,7 @@ canvas.onpointermove=e=>{
  if(shapeStart){renderer.preview={...shapeStart,x2:w.x,y2:w.y,kind:$<HTMLSelectElement>('#draw-shape').value};return;}
  if(!stroke||!lastPoint||(w.x===lastPoint.x&&w.y===lastPoint.y))return;
  if(tool==='drag'&&!eraseStroke){queueBrush({t:'move',x:lastPoint.x,y:lastPoint.y,toX:w.x,toY:w.y,r:renderer.brush});lastPoint=w;return;}
- if(!eraseStroke&&(tool.startsWith('animal:')||['inspect','pick','queen','colony','spider','springtail','rain'].includes(tool)))return;
+ if(!eraseStroke&&(singlePlacement()||tool==='inspect'||tool==='pick'))return;
  const dx=w.x-lastPoint.x,dy=w.y-lastPoint.y,d=Math.max(Math.abs(dx),Math.abs(dy)),spacing=eraseStroke||['paint','dig','erase'].includes(tool)?Math.max(1,Math.floor(renderer.brush/2)):1;
  if(d<spacing)return;const n=Math.min(100,Math.ceil(d/spacing));for(let k=1;k<=n;k++)paint(Math.round(lastPoint.x+dx*k/n),Math.round(lastPoint.y+dy*k/n));lastPoint=w;
 };
@@ -804,16 +1047,17 @@ const pointerEnd=(e:PointerEvent)=>{
  if(touches.delete(e.pointerId)&&pinch){if(touches.size<2)pinch=null;return;}
  miniDrag=false;
  if(panPick&&panMoved<4)pickAt(panPick);panPick=null;
+ if(lookPick&&panMoved<5){const{w,p}=lookPick;const flag=playMode()?renderer.kingdomAt(p.x,p.y):undefined;if(flag!==undefined){watchKingdom(flag);}else{send({type:'selectAnt',...w,radius:Math.max(1,5/renderer.zoom)});$('#inspector').setAttribute('open','');showCellCard(w,p);}}lookPick=null;
  if(dragging)canvas.style.cursor=toolCursor();
  if(heldBrushFrame)cancelAnimationFrame(heldBrushFrame);heldBrushFrame=0;
  const wasEdit=stroke;
  if(shapeStart&&renderer.hover)paintShape(shapeStart,renderer.hover,$<HTMLSelectElement>('#draw-shape').value);
- else if(stroke&&renderer.hover&&lastPoint&&(eraseStroke||(!tool.startsWith('animal:')&&!['inspect','pick','drag','queen','colony','spider','springtail','rain'].includes(tool)))&&(lastPoint.x!==renderer.hover.x||lastPoint.y!==renderer.hover.y))paint(renderer.hover.x,renderer.hover.y);
+ else if(stroke&&renderer.hover&&lastPoint&&(eraseStroke||(!singlePlacement()&&!['inspect','pick','drag'].includes(tool)))&&(lastPoint.x!==renderer.hover.x||lastPoint.y!==renderer.hover.y))paint(renderer.hover.x,renderer.hover.y);
  shapeStart=null;renderer.preview=null;stroke=false;dragging=false;lastPoint=null;eraseStroke=false;flushBrush();if(wasEdit)send({type:'endEdit'});
 };
 canvas.onpointerup=pointerEnd;canvas.onpointercancel=pointerEnd;canvas.onlostpointercapture=pointerEnd;canvas.onpointerleave=()=>{renderer.hover=null;};
 // Wheel zooms around the pointer; trackpad pinches arrive as ctrl+wheel and horizontal swipes pan.
-canvas.addEventListener('wheel',e=>{e.preventDefault();const p=local(e);
+canvas.addEventListener('wheel',e=>{e.preventDefault();renderer.stopFly();const p=local(e);
  if(!e.ctrlKey&&e.deltaMode===0&&Math.abs(e.deltaX)>Math.abs(e.deltaY)){renderer.ox-=e.deltaX;return;}
  const dy=e.deltaMode===1?e.deltaY*16:e.deltaMode===2?e.deltaY*400:e.deltaY;
  renderer.zoomAt(Math.exp(-Math.max(-120,Math.min(120,dy))*(e.ctrlKey?.01:.0018)),p.x,p.y);},{passive:false});
@@ -844,8 +1088,8 @@ $('#cell-close').onclick=()=>{$('#cell-card').hidden=true;cardCell=null;};
 $('#cell-more').onclick=()=>{document.body.classList.remove('panel-hidden');$('#inspector').setAttribute('open','');if(stats)updateStats(stats);};
 function toggleMinimap(){renderer.showMinimap=!renderer.showMinimap;$('#minimap-toggle').classList.toggle('active',renderer.showMinimap);$('#minimap-toggle').setAttribute('aria-pressed',String(renderer.showMinimap));}
 $('#minimap-toggle').onclick=toggleMinimap;
-let shownZoom=0;(function hud(){if(renderer.zoom!==shownZoom){shownZoom=renderer.zoom;$('#zoom-level').textContent=`${renderer.zoom<10?renderer.zoom.toFixed(1):Math.round(renderer.zoom)}×`;}requestAnimationFrame(hud);})();
-document.addEventListener('keydown',e=>{if((e.target as HTMLElement).matches('input,select,textarea')||$<HTMLDialogElement>('#modal').open)return;const key=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(key))e.preventDefault();if(key===' '&&!e.repeat){space=true;spacePanned=false;}if(key==='m')toggleMinimap();if(key==='.'){$('#step').click();}if(key==='i')setTool('inspect');if(key==='d')setTool('dig');if(key==='h')setTool('pan');if(key==='f')renderer.fit();if(key==='+'||key==='=')renderer.zoomAt(1.2);if(key==='-')renderer.zoomAt(1/1.2);const step=e.shiftKey?160:56;if(key==='arrowleft')renderer.ox+=step;if(key==='arrowright')renderer.ox-=step;if(key==='arrowup')renderer.oy+=step;if(key==='arrowdown')renderer.oy-=step;if(key==='['||key===']'){$<HTMLInputElement>('#brush').value=String(Math.max(0,Math.min(15,renderer.brush+(key==='['?-1:1))));$('#brush').dispatchEvent(new Event('input'));}});
+let shownZoom=0;(function hud(){renderer.minimapLift=playMode() && renderer.height>480 && renderer.width<=900 ? (renderer.width<=720?125:60) : 0;if(renderer.zoom!==shownZoom){shownZoom=renderer.zoom;$('#zoom-level').textContent=`${renderer.zoom<10?renderer.zoom.toFixed(1):Math.round(renderer.zoom)}×`;}requestAnimationFrame(hud);})();
+document.addEventListener('keydown',e=>{if((e.target as HTMLElement).matches('input,select,textarea')||$<HTMLDialogElement>('#modal').open)return;const key=e.key.toLowerCase();if(key===' ' && (e.target as HTMLElement).closest('button,a,summary,[role="button"]'))return;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(key))e.preventDefault();if(key===' '&&!e.repeat){space=true;spacePanned=false;}if(key==='m')toggleMinimap();if(key==='.'){$('#step').click();}if(key==='i')setTool('inspect');if(key==='d')setTool('dig');if(key==='h')setTool('pan');if(key==='f')renderer.fit();if(key==='+'||key==='=')renderer.zoomAt(1.2);if(key==='-')renderer.zoomAt(1/1.2);const step=e.shiftKey?160:56;if(key==='arrowleft')renderer.ox+=step;if(key==='arrowright')renderer.ox-=step;if(key==='arrowup')renderer.oy+=step;if(key==='arrowdown')renderer.oy-=step;if(key==='['||key===']'){$<HTMLInputElement>('#brush').value=String(Math.max(0,Math.min(15,renderer.brush+(key==='['?-1:1))));$('#brush').dispatchEvent(new Event('input'));}});
 document.addEventListener('keydown',e=>{if((e.target as HTMLElement).matches('input,select,textarea')||$<HTMLDialogElement>('#modal').open)return;if(e.key.toLowerCase()==='e'){e.preventDefault();$('#palette-search').focus();}if(e.key.toLowerCase()==='x')setTool('erase');});
 // Space alone toggles pause on release; Space held while dragging pans instead.
 document.addEventListener('keyup',e=>{if(e.key===' '&&space){space=false;if(!spacePanned)setRunning(!running);}});

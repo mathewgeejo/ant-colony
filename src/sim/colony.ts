@@ -92,6 +92,7 @@ export interface ExposureDay {
 export interface CensusDay { day: number; colonies: number; ants: number; brood: number; births: number; deaths: number; founded: number; fallen: number; cells: number }
 
 export interface Colony {
+  floodSite?: { x: number; y: number };
   id: number; // unique, never reused
   slot: number; // index used by ants.colony
   speciesId: string;

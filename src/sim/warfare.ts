@@ -110,9 +110,9 @@ const MUSTER_SQUAD = 3;
 
 // ------------------------------------------------------------------ colony strategy
 
-function report(sim: Sim, cs: Colony[], text: string, kind = 'battle') {
+function report(sim: Sim, cs: Colony[], text: string, kind = 'battle', site = cs[0].entrance) {
   for (const c of cs) { const w = warState(c); w.reports.push({ tick: sim.tick, text }); if (w.reports.length > 12) w.reports.shift(); }
-  sim.event(kind, text, cs[0]);
+  sim.event(kind, text, cs[0], site);
 }
 
 /** Every STRATEGY_EVERY ticks: decay memory, learn rival nest sites, pick a strategy and staff it. */
@@ -126,7 +126,7 @@ export function updateStrategy(sim: Sim, c: Colony) {
     const o = byId(sim, r.id);
     if (!o || r.reportKills + r.reportLosses < 3 || c.id > o.id) continue;
     const x = Math.round(r.frontX);
-    report(sim, [c, o], `Battle near x=${x}: ${c.name} lost ${r.reportLosses}, ${o.name} lost ${r.reportKills}.`);
+    report(sim, [c, o], `Battle near x=${x}: ${c.society?.kingdom ?? c.name} lost ${r.reportLosses}, ${o.society?.kingdom ?? o.name} lost ${r.reportKills}.`, 'battle', { x, y: Math.round(r.frontY) });
     r.reportKills = r.reportLosses = 0;
     const back = relation(o, c.id); back.reportKills = back.reportLosses = 0;
   }

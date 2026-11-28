@@ -319,7 +319,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:left;b
 #toast.error{box-shadow:inset 0 0 0 2px var(--red),5px 5px 0 var(--ink);background:#3a1712}
 
 /* ---------- hide UI ---------- */
-body.gui-hidden #app{grid-template-rows:0 minmax(0,1fr) 0 0}
+body.gui-hidden #app{grid-template-rows:minmax(0,1fr)}
 body.gui-hidden :is(.topbar,.workbench,footer,aside,.world-heading,.hud-right,.quick-tools,.view-tools,.world-bottom,.paused-tag,.overlay-legend){display:none!important}
 body.gui-hidden #restore-ui{display:inline-flex}
 
@@ -384,6 +384,70 @@ body.gui-hidden #restore-ui{display:inline-flex}
 .trait-effect p{margin:3px 0;color:#f0e8d4}
 .trait-effect small{color:#cccebc}
 
+/* ---------- play mode: the workbench is put away, the kingdom you watch over comes forward ---------- */
+body:not(.play-mode) :is(#realm,#ticker,#banner,#hotbar),body.gui-hidden :is(#realm,#ticker,#banner,#hotbar){display:none}
+.play-mode :is(.workbench,.world-heading,#sidebar-toggle,.quick-tools){display:none}
+.play-mode #app{grid-template-rows:56px minmax(0,1fr) 28px}
+.play-mode .overlay-legend{left:auto;right:12px;top:58px;bottom:auto}
+.play-mode .sheet-ant{left:298px}
+.realm,.hotbar{position:absolute;z-index:3;background:var(--panel);border:2px solid var(--ink);box-shadow:inset 0 2px 0 var(--raised-hi),4px 4px 0 #0b080699}
+.realm{top:12px;left:12px;width:274px}
+.realm button{height:auto;border:0;box-shadow:none;background:none}
+.realm button:active{transform:none}
+.realm-top{display:flex;align-items:stretch;background:var(--raised);border-bottom:2px solid var(--ink)}
+#realm-open{flex:1;min-width:0;justify-content:flex-start;gap:10px;padding:9px 10px;text-align:left}
+#realm-open:hover,#realm-next:hover{background:var(--raised-hi)}
+#realm-flag{width:16px;height:21px;flex-shrink:0;clip-path:polygon(0 0,100% 0,100% 72%,50% 100%,0 72%)}
+#realm-open span{display:flex;flex-direction:column;gap:4px;min-width:0}
+#realm-name{font:400 13px/1.1 var(--pixel);color:var(--amber);text-shadow:1px 1px 0 var(--ink);overflow:hidden;text-overflow:ellipsis}
+#realm-sub{font-size:12px;font-weight:400;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+#realm-next{width:38px;padding:0;border-left:2px solid var(--ink);color:var(--dim)}
+.realm-stats{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.realm-stats div{padding:8px 2px 7px;text-align:center}
+.realm-stats div+div{border-left:2px solid var(--ink)}
+.realm-stats b{display:block;font:400 15px/1 var(--pixel);margin-bottom:4px}
+.realm-stats span{font-size:11px;color:var(--muted)}
+.realm .realm-goal{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:7px 10px;width:100%;padding:9px 10px 11px;text-align:left;white-space:normal;background:var(--loam);border-top:2px solid var(--ink)}
+.realm .realm-goal:hover{background:var(--bezel)}
+.realm-goal span{font-size:13px;line-height:1.3}
+.realm-goal b{font:400 13px/1 var(--pixel);color:var(--amber)}
+.goal-bar{grid-column:1/-1;height:8px;background:var(--ink)}
+.goal-bar i{display:block;height:100%;background:var(--leaf);box-shadow:inset 0 2px 0 #ffffff59,inset 0 -2px 0 #4c8a1e;transition:width .4s steps(8)}
+.hotbar{left:12px;bottom:44px;display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:7px 8px 10px;overflow-x:auto;scrollbar-width:none}
+.hotbar::-webkit-scrollbar{display:none}
+.hotbar button{height:38px;padding:0 12px;flex-shrink:0}
+.hotbar button.active{background:var(--amber);color:#231503;box-shadow:inset 2px 2px 0 #fff6,inset -2px -2px 0 var(--amber-dk),0 3px 0 var(--ink)}
+.hotbar button.active:hover{background:#ffd266}
+.pip{width:14px;height:14px;flex-shrink:0;box-shadow:0 0 0 2px var(--ink),inset 2px 2px 0 #ffffff66,inset -2px -2px 0 #0004}
+.hotbar-sep{align-self:stretch;width:2px;margin:0 3px;background:var(--ink);flex-shrink:0}
+.ticker{position:absolute;left:12px;bottom:108px;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:min(460px,calc(100% - 230px));pointer-events:none}
+.tick{pointer-events:auto;height:auto;min-height:30px;max-width:100%;justify-content:flex-start;gap:10px;padding:6px 11px 6px 9px;text-align:left;white-space:normal;font:400 13px/1.35 var(--sans);
+  background:#1d1712f2;border-left:5px solid var(--edge);box-shadow:3px 3px 0 #0b080699;animation:tick-in .2s steps(4) both,tick-out .5s 10.4s forwards}
+.tick:hover{background:var(--raised)}
+.tick.grim{border-left-color:var(--red)}
+.tick i{width:8px;height:8px;flex-shrink:0;box-shadow:0 0 0 2px var(--ink)}
+.banner{position:absolute;top:104px;left:50%;z-index:5;display:flex;flex-direction:column;align-items:center;gap:7px;max-width:min(560px,92%);padding:13px 24px 15px;text-align:center;pointer-events:none;
+  background:var(--panel);border:3px solid var(--ink);box-shadow:inset 0 0 0 2px var(--amber),6px 6px 0 var(--ink);transform:translateX(-50%)}
+.banner strong{font:400 18px/1.2 var(--pixel);color:var(--amber);text-shadow:2px 2px 0 var(--ink)}
+.banner span{font-size:14px;line-height:1.4}
+.banner.bad{box-shadow:inset 0 0 0 2px var(--red),6px 6px 0 var(--ink)}.banner.bad strong{color:var(--red)}
+.banner.show{animation:banner-in .35s steps(6) both}
+@keyframes tick-in{from{transform:translateX(-16px);opacity:0}}
+@keyframes tick-out{to{opacity:0}}
+@keyframes banner-in{from{transform:translate(-50%,-20px);opacity:0}}
+@media(max-width:900px){.play-mode .view-tools{bottom:100px}.ticker{bottom:164px;width:min(460px,calc(100% - 24px))}}
+@media(max-width:700px){.play-mode .sheet-ant{left:12px}.play-mode .sheet{top:128px;max-height:calc(100% - 240px)}}
+@media(max-width:600px){
+  .play-mode #app{grid-template-rows:50px minmax(0,1fr) 26px}
+  .realm{top:8px;left:8px;width:min(274px,calc(100% - 150px))}.realm-stats{display:none}#realm-open{padding:7px 8px}
+  .realm .realm-goal{padding:7px 8px 9px}.realm-goal span{font-size:12px}
+  .hotbar{left:8px;bottom:38px;max-width:calc(100% - 16px);padding:6px 6px 9px;gap:5px}.hotbar button{height:36px;padding:0 9px;font-size:12px}
+  .ticker{left:8px;bottom:150px;width:calc(100% - 16px)}.tick{font-size:12px}.tick:nth-last-child(n+3){display:none}
+  .play-mode .view-tools{bottom:94px}
+  .banner{top:118px;padding:10px 14px 12px}.banner strong{font-size:14px}.banner span{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.tick,.banner.show{animation:none}}
+
 #ant-eye{width:min(660px,95vw);background:var(--panel);color:var(--text);border:1px solid var(--edge);border-radius:8px;padding:14px}
 #ant-eye::backdrop{background:#131f1bd9}
 #ant-eye header,.eye-controls{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
@@ -391,3 +455,57 @@ body.gui-hidden #restore-ui{display:inline-flex}
 #eye-scene{width:100%;display:block;image-rendering:pixelated;margin:12px 0}
 #ant-eye p{margin:6px 0}
 .eye-controls{justify-content:flex-start;margin:10px 0}
+
+/* The powers sit together like a field kit, leaving the map free for inspection. */
+.play-mode { min-height:0 }
+.hotbar { display:grid; gap:7px; width:max-content; overflow:visible }
+.power-tabs,.power-tools,.power-options,.world-actions,.world-laws,.diplomacy-pair { display:flex; align-items:center; gap:6px }
+.power-tabs { border-bottom:2px solid var(--ink); padding-bottom:6px }
+.power-tabs button { flex:1; height:29px; padding:0 9px; font-size:12px }
+.power-tabs [aria-pressed=true],.world-actions [aria-pressed=true] { color:#18251d; background:#acd193 }
+.power-tools button { min-width:55px }
+.power-options { justify-content:space-between; gap:12px }
+.power-options label { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px }
+.power-options input { width:68px }
+.power-options select { max-width:155px; min-width:0; height:28px }
+.power-options button { height:28px; font-size:12px }
+#world-overview { height:32px; padding:0 8px }
+body:not(.play-mode) #world-overview { display:none }
+.play-mode .ticker { bottom:178px }
+.realm-goal b { white-space:nowrap }
+.realm .realm-goal b { font:700 12px var(--sans); color:var(--amber) }
+#scenario-powers { display:flex; flex-wrap:wrap; gap:4px; padding:5px }
+#scenario-powers button { color:var(--amber); background:var(--raised); padding:4px 8px; white-space:normal; text-align:left; max-width:100% }
+.world-actions,.world-laws,.diplomacy-pair { flex-wrap:wrap }
+.diplomacy-pair label { flex:1; min-width:130px }
+.history-list article { display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--edge) }
+.history-list time { color:var(--amber); font-size:12px }
+.history-list button { height:30px }
+@media(max-width:720px) {
+  .hotbar { width:calc(100% - 16px); left:8px; bottom:34px; box-sizing:border-box; padding:5px 6px 8px }
+  .power-tools,.power-tabs { gap:4px }
+  .power-tools button,.power-tabs button { flex:1; min-width:0; padding:0 3px; gap:3px; font-size:12px }
+  .power-tools button svg,.power-tabs button svg { width:13px }
+  .power-options { gap:4px }
+  .power-options label { gap:3px }
+  .power-options select { max-width:95px }
+  .power-options input { width:48px }
+  .play-mode .view-tools { bottom:164px }
+  .play-mode .ticker { bottom:220px }
+  .realm-stats { display:grid }
+  .realm-stats div { padding:5px 0 }
+  .realm-stats b { font-size:11px }
+  .realm-stats span { font-size:10px }
+}
+@media(max-height:520px) and (orientation:landscape) {
+  .play-mode #app { grid-template-rows:42px minmax(0,1fr) 20px }
+  .play-mode .topbar { min-height:0 }
+  .play-mode .realm { width:215px; top:4px }
+  .play-mode .realm-stats,.play-mode .world-bottom { display:none }
+  .play-mode .hotbar { bottom:4px; left:6px; width:max-content; max-width:68%; gap:4px }
+  .play-mode .power-tabs { padding-bottom:3px }
+  .play-mode .power-tools button { height:30px }
+  .play-mode .view-tools { bottom:6px }
+  .play-mode .ticker { bottom:126px }
+  .play-mode .tick:nth-last-child(n+2) { display:none }
+}

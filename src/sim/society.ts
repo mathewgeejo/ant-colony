@@ -287,6 +287,27 @@ export function societyDaily(sim: Sim) {
   }
 }
 
+export function interveneInRelations(sim: Sim, c: Colony, o: Colony, action: 'truce' | 'rivalry') {
+  if (action === 'truce') {
+    sign(sim, c, o, 'peace', 10);
+    return;
+  }
+  const sc = society(sim, c), so = society(sim, o);
+  delete sc.treaties[o.id];
+  delete so.treaties[c.id];
+  for (const [from, to] of [[c, o], [o, c]]) {
+    const r = relation(from, to.id);
+    r.hostility = Math.max(4, r.hostility);
+    r.frontX = Math.round((c.entrance.x + o.entrance.x) / 2);
+    r.frontY = sim.w.surface[r.frontX] - 1;
+    r.lastSeen = sim.tick;
+  }
+  const text = `A rivalry has been kindled between ${sc.kingdom} and ${so.kingdom}.`;
+  chronicle(sim, c, text);
+  chronicle(sim, o, text);
+  sim.event('diplomacy', text, c);
+}
+
 function sign(sim: Sim, c: Colony, o: Colony, kind: 'peace' | 'alliance', days: number, against?: Colony | null) {
   const sc = society(sim, c), so = society(sim, o);
   const t: Treaty = { kind, since: sim.tick, until: sim.tick + days * DAY_TICKS };

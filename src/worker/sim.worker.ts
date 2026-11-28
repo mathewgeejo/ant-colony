@@ -171,7 +171,7 @@ function sendStats() {
   const route = selectedId >= 0 ? antRoute(s, s.a.findById(selectedId)) : [];
   post({
     type: 'stats',
-    player: { ...s.player, alive: pi >= 0, x: s.a.x[pi], y: s.a.y[pi], cargo: s.a.carry[pi], health: s.a.health[pi], home: home?.entrance },
+    player: { ...s.player, colonyId:home?.id, alive: pi >= 0, x: s.a.x[pi], y: s.a.y[pi], cargo: s.a.carry[pi], health: s.a.health[pi], home: home?.entrance },
     tick: s.tick, day: t.day, clock: t.clock, season: t.season, airT: s.airT, daytime: s.daytime, raining: s.phys.raining > 0,
     running,runRevision, speed, achievedSpeed: achievedTps / BASE_TPS, behind: running && speed < MAX_SPEED && achievedTps < BASE_TPS * speed * 0.9 && ticksThisSecond >= 0,
     droppedTicks,
@@ -259,11 +259,11 @@ async function gunzipMaybe(buf: ArrayBuffer): Promise<string> {
   return new TextDecoder().decode(u8);
 }
 
-function loadedWorld() {
+function loadedWorld(view?: import('../protocol.ts').SavedView) {
   if (!sim) return;
   fullTerrain = true;
   selectedId = -1; selectedCell = null;
-  post({ type: 'world', W: sim.w.W, H: sim.w.H, scenario: sim.scenarioInfo, mode: sim.mode, seed: sim.cfg.seed, species: sim.species.map(speciesBrief), journalDefs: JOURNAL_DEFS,cutaway:!['empty','physics-lab','liquid-lab','powder-lab'].includes(sim.cfg.scenario) });
+  post({ type: 'world', view, W: sim.w.W, H: sim.w.H, scenario: sim.scenarioInfo, mode: sim.mode, seed: sim.cfg.seed, species: sim.species.map(speciesBrief), journalDefs: JOURNAL_DEFS,cutaway:!['empty','physics-lab','liquid-lab','powder-lab'].includes(sim.cfg.scenario) });
   sendFrame(true);
   sendStats();
 }
@@ -328,7 +328,7 @@ ctx.onmessage = async (e: MessageEvent<ToWorker>) => {
         if (!sim) break;
         const t0 = performance.now();
         const snap = snapshot(sim, m.name);
-        await db.put({ slot: m.slot, name: m.name, savedAt: snap.savedAt, summary: snap.summary }, snap);
+        await db.put({ slot: m.slot, name: m.name, savedAt: snap.savedAt, summary: snap.summary }, { ...snap, view: m.view });
         await persistBrains().catch(() => {});
         post({ type: 'saved', slot: m.slot, ms: performance.now() - t0 });
         break;
@@ -339,11 +339,16 @@ ctx.onmessage = async (e: MessageEvent<ToWorker>) => {
         sim = restore(rec.data);
         undo=[];redo=[];editOpen=false;
         running = false;
-        loadedWorld();
+        loadedWorld(rec.data.view);
         post({ type: 'loaded', slot: m.slot });
         break;
       }
       case 'listSaves': post({ type: 'saves', list: await db.list() }); break;
+      case 'recentSave': {
+        const list = await db.list();
+        post({ type: 'recentSave', save: list.sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0] });
+        break;
+      }
       case 'deleteSave': await db.del(m.slot); post({ type: 'saves', list: await db.list() }); break;
       case 'export': {
         if (!sim) break;

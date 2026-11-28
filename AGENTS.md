@@ -10,7 +10,11 @@
 - Browser: `scripts/ui-underground-check.mjs [scenario] [seconds]` (warp, screenshot cutaway, ant Brain tab, World census; no console errors). Vite serves on `localhost` (IPv6) — use `GAME_URL=http://localhost:5175/`. `?scenario=<id>&seed=<n>` URL params pick the world.
 - Sustainability probes: `scripts/longevity.ts <scenario> <days> [seed]` (daily colony line + causes of death; check founding `sandbox`/`first-colony` and `living-world`, `colony-wars`), `scripts/food-flow.ts <scenario> <days> [seed]` (world food vs delivered vs eaten, ledger sources/sinks). 60-day runs take 3–15 min.
 
+- Play mode vs sandbox: the page opens in play mode (workbench hidden, `body.play-mode`: kingdom card `#realm`, goals, event ticker, powers row `#hotbar`). Automated browsers (`navigator.webdriver`) start with the workbench open so the older checks keep working; `?bench=0` / `?bench=1` forces either. `scripts/ui-play-check.mjs` covers play mode (screenshots `artifacts/play-*.png`).
+- Known failing before the play-mode work (not a regression): `ui-drop-check.mjs` reports 1 dark air cell for Permafrost and Kelp.
+
 ## Map
+- Play-mode HUD: `src/main.ts` (`GOALS`/`goalFor`, `updateRealm`, `updateTicker`, `announce`); sky, hills, depth/night shading, swarm dots at low zoom and `flyTo` camera glide: `src/render/renderer.ts` `draw` (main canvas only; the terrain raster is untouched).
 - Generated worlds: `src/sim/worldgen.ts` (biome strip, `living-world` scenario, colony sites); hooks into `generateTerrain` via `lift`/`plantMul`/`pondAt`.
 - Kingdom/social layer: `src/sim/society.ts` (names, personalities -> task/alarm multipliers, mood, clans = patrilines, rulers, chronicle, treaties; `atPeace` used in `contactPhase`). Stored lazily on `colony.society` (saved with the colony).
 - Outside homing field: `Sim.buildHomeField`/`homeDist` (rebuilt in `scanNest`; saved with the world in `navCache` together with `netFields`/`frontFields`) used by `NAV.HOME` in `behavior.ts` `step`.

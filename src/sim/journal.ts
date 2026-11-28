@@ -37,8 +37,8 @@ export const JOURNAL_DEFS: JournalDef[] = [
   { key: 'brood-recaptured', kind: 'discovery', title: 'Brood recaptured', text: 'Defenders killed a raider carrying stolen brood and took the brood back.' },
   { key: 'predator-repelled', kind: 'discovery', title: 'Predator repelled', text: 'Workers in contact with a spider fought back and released alarm pheromone, recruiting nestmates.' },
   { key: 'collapse', kind: 'discovery', title: 'Soil collapse', text: 'Saturated, unsupported soil slumped into loose material. Roots nearby stabilise soil; dry sand flows freely.' },
-  { key: 'challenge-workers', kind: 'unlock', title: 'Challenge: a colony of 30 workers', text: 'Unlocked the spider and toxin hazard tools.', unlocks: ['spider', 'toxin'] },
-  { key: 'challenge-mature', kind: 'unlock', title: 'Challenge: a mature colony', text: 'Unlocked the "introduce established colony" tool.', unlocks: ['established'] },
+  { key: 'challenge-workers', kind: 'discovery', title: 'Thirty workers', text: 'A kingdom now has at least thirty workers. Its activity sheet shows how they divide the work.', unlocks: ['spider', 'toxin'] },
+  { key: 'challenge-mature', kind: 'discovery', title: 'A mature colony', text: 'A kingdom reached maturity. Follow its nursery and watch for winged reproductives.', unlocks: ['established'] },
 ];
 
 export function checkJournal(sim: Sim) {

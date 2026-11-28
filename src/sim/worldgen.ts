@@ -32,7 +32,7 @@ export const BIOMES: Record<string, BiomeDef> = {
 };
 
 export interface WorldOptions {
-  /** number of colonies to start with (1..8) */
+  /** number of colonies to start with (0..8) */
   colonies?: number;
 }
 
